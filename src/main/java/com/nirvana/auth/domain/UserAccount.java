@@ -52,6 +52,7 @@ public class UserAccount {
     @Column(nullable = false)
     private Status status;
 
+    @Getter
     @Column(nullable = false)
     private LocalDateTime requiredTermsAgreedAt;
 

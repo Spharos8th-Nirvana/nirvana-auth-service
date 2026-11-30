@@ -10,6 +10,7 @@ import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
+import com.nirvana.auth.support.TestInternalTokens;
 import com.nirvana.auth.support.TestJwtKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,6 +69,7 @@ abstract class ApiDocumentationTestSupport {
     @DynamicPropertySource
     static void jwtKeys(DynamicPropertyRegistry registry) {
         TestJwtKeys.register(registry);
+        TestInternalTokens.register(registry);
     }
 
     @BeforeEach

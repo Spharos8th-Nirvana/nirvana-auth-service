@@ -97,6 +97,19 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 이미 사용한 refreshToken이 다시 오면 탈취로 보고 그 세션을 끊습니다. 프론트는 동시에 401을 받아도 재발급을 한 번만 보내야 합니다(AUTH-98).
 - Redis에 접근할 수 없으면 두 API 모두 `503 SERVICE_UNAVAILABLE`입니다. 로그아웃도 세션을 끊지 못한 경우 204 대신 503으로 알립니다.
 
+## 로그인이 필요한 API (내부 토큰)
+
+프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증한 뒤 `X-User-Id`, `X-Account-Type`과 Gateway가 서명한 `X-Internal-Token`(RS256, 60초)을 붙여 Auth로 넘깁니다. Auth는 내부 토큰의 서명·`kid`·`iss=gateway`·`aud=auth-service`·유효시간을 확인하고, 토큰의 `sub`·`accountType`이 두 헤더와 같을 때만 사용자로 인정합니다. 어긋나면 `401 INVALID_INTERNAL_TOKEN`, 일반 회원이 아니면 `403 FORBIDDEN`입니다.
+
+| 환경변수 | 값 |
+| --- | --- |
+| `AUTH_GATEWAY_KEY_ID` | Gateway 내부 토큰 서명 키의 `kid` |
+| `AUTH_GATEWAY_PUBLIC_KEY` | Gateway 내부 토큰 공개키(X.509 PEM). config-repo로 배포합니다 |
+
+두 값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 공개키 형식이 잘못되면 기동하지 않습니다.
+
+`GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. 성별은 아직 저장하지 않아 `gender`는 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
+
 ## API 문서
 
 - 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.

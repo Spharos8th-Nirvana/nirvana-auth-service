@@ -88,7 +88,11 @@ def restDocs = tasks.register('restDocs') {
             'token-refresh/unauthorized': '토큰 재발급 · 401 UNAUTHORIZED',
             'token-refresh/service-unavailable': '토큰 재발급 · 503 SERVICE_UNAVAILABLE',
             'logout/no-content': '로그아웃 · 204',
-            'logout/service-unavailable': '로그아웃 · 503 SERVICE_UNAVAILABLE'
+            'logout/service-unavailable': '로그아웃 · 503 SERVICE_UNAVAILABLE',
+            'me/succeeded': '내 계정 조회 · 200',
+            'me/invalid-internal-token': '내 계정 조회 · 401 INVALID_INTERNAL_TOKEN',
+            'me/unauthorized': '내 계정 조회 · 401 UNAUTHORIZED',
+            'me/forbidden': '내 계정 조회 · 403 FORBIDDEN'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")

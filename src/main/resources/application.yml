@@ -7,6 +7,10 @@ auth:
     key-id: ${AUTH_JWT_KEY_ID:}
     private-key: ${AUTH_JWT_PRIVATE_KEY:}
     access-token-ttl: ${AUTH_JWT_ACCESS_TOKEN_TTL:15m}
+  internal-token:
+    audience: ${spring.application.name}
+    gateway-key-id: ${AUTH_GATEWAY_KEY_ID:}
+    gateway-public-key: ${AUTH_GATEWAY_PUBLIC_KEY:}
   session:
     refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:14d}
     max-lifetime: ${AUTH_SESSION_MAX_LIFETIME:30d}

@@ -21,7 +21,10 @@ public enum ErrorCode {
     EMAIL_DELIVERY_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했습니다. 잠시 후 다시 요청해주세요."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 제한된 계정입니다."),
-    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 많습니다. 5분 후 다시 시도해주세요.");
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 많습니다. 5분 후 다시 시도해주세요."),
+
+    // 서비스 간 호출 코드 (명세 에러 코드 시트 내부). Gateway 우회나 키 설정 오류에서만 난다.
+    INVALID_INTERNAL_TOKEN(HttpStatus.UNAUTHORIZED, "인증이 필요합니다.");
 
     private final HttpStatus status;
     private final String message;

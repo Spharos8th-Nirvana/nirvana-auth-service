@@ -6,6 +6,8 @@ import com.nirvana.auth.dto.account.AccountDetails;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.OutboxEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.time.LocalDateTime;
@@ -49,7 +51,18 @@ public class UserAccountService {
 
     public Optional<AccountDetails> findAccount(String uuid) {
         return accounts.findByUuid(uuid)
-                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone()));
+                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(),
+                        account.getSignupType(), account.getStatus(),
+                        account.getRequiredTermsAgreedAt().toInstant(ZoneOffset.UTC)));
+    }
+
+    /**
+     * 로그인한 회원 본인의 계정 (AUTH-71). 계정이 없거나 탈퇴 완료(WITHDRAWN)면 401 UNAUTHORIZED.
+     */
+    public AccountDetails getMyAccount(String uuid) {
+        return findAccount(uuid)
+                .filter(account -> account.status() != UserAccount.Status.WITHDRAWN)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
     @Transactional
