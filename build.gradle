@@ -63,16 +63,17 @@ def restDocs = tasks.register('restDocs') {
     doLast {
         def scenarios = [
             'send/accepted': '인증번호 발송 · 204',
+            'send/validation-failed': '인증번호 발송 · 400 VALIDATION_FAILED',
             'send/invalid-request': '인증번호 발송 · 400 INVALID_REQUEST',
-            'send/invalid-json': '인증번호 발송 · 400 INVALID_JSON',
             'send/email-already-used': '인증번호 발송 · 409 EMAIL_ALREADY_USED',
             'send/resend-too-soon': '인증번호 발송 · 429 EMAIL_RESEND_TOO_SOON',
             'send/delivery-failed': '인증번호 발송 · 503 EMAIL_DELIVERY_FAILED',
             'verify/verified': '인증번호 검증 · 200',
             'verify/invalid-code': '인증번호 검증 · 400 INVALID_EMAIL_VERIFICATION_CODE',
+            'verify/service-unavailable': '인증번호 검증 · 503 SERVICE_UNAVAILABLE',
             'signup/created': '회원가입 · 201',
             'signup/invalid-token': '회원가입 · 400 INVALID_EMAIL_VERIFICATION_TOKEN',
-            'signup/invalid-request': '회원가입 · 400 INVALID_REQUEST',
+            'signup/validation-failed': '회원가입 · 400 VALIDATION_FAILED',
             'signup/email-already-used': '회원가입 · 409 EMAIL_ALREADY_USED',
             'signup/internal-error': '회원가입 · 500 INTERNAL_SERVER_ERROR'
         ]

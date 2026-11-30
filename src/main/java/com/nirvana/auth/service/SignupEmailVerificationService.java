@@ -1,7 +1,7 @@
 package com.nirvana.auth.service;
 
-import com.nirvana.auth.exception.EmailVerificationException;
-import com.nirvana.auth.exception.EmailVerificationException.Reason;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.SignupVerificationRedisRepository;
 import java.security.SecureRandom;
 import java.util.UUID;
@@ -32,7 +32,7 @@ public class SignupEmailVerificationService {
     public void sendCode(String email) {
         UUID owner = UUID.randomUUID();
         if (!verification.reserveSend(email, owner)) {
-            throw new EmailVerificationException(Reason.RETRY_LATER);
+            throw new BusinessException(ErrorCode.EMAIL_RESEND_TOO_SOON);
         }
 
         String code = Integer.toString(100_000 + random.nextInt(900_000));
@@ -46,8 +46,8 @@ public class SignupEmailVerificationService {
             verification.saveCode(email, owner, code);
         } catch (MailException exception) {
             finish(email, owner, false);
-            throw new EmailVerificationException(Reason.DELIVERY_FAILED, exception);
-        } catch (EmailVerificationException exception) {
+            throw new BusinessException(ErrorCode.EMAIL_DELIVERY_FAILED, exception);
+        } catch (BusinessException exception) {
             finish(email, owner, false);
             throw exception;
         }
@@ -56,7 +56,7 @@ public class SignupEmailVerificationService {
     public UUID verifyCode(String email, String code) {
         UUID token = UUID.randomUUID();
         if (!verification.verifyCode(email, code, token)) {
-            throw new EmailVerificationException(Reason.INVALID_CODE);
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE);
         }
         return token;
     }
@@ -68,7 +68,7 @@ public class SignupEmailVerificationService {
     <T> T withVerifiedEmail(String email, UUID token, Supplier<T> action) {
         UUID owner = UUID.randomUUID();
         if (!verification.reserveToken(email, token, owner)) {
-            throw new EmailVerificationException(Reason.INVALID_VERIFICATION_TOKEN);
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN);
         }
         boolean completed = false;
         try {
@@ -83,7 +83,7 @@ public class SignupEmailVerificationService {
     private void finish(String email, UUID owner, boolean consumed) {
         try {
             verification.finish(email, owner, consumed);
-        } catch (EmailVerificationException exception) {
+        } catch (BusinessException exception) {
             log.warn("Could not finalize signup verification in Redis. Lease will expire. consumed={}", consumed);
         }
     }

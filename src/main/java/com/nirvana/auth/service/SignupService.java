@@ -1,7 +1,9 @@
 package com.nirvana.auth.service;
 
 import com.nirvana.auth.dto.signup.SignupCommand;
-import com.nirvana.auth.exception.EmailAlreadyUsedException;
+import com.nirvana.auth.dto.signup.SignupResult;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -17,7 +19,7 @@ public class SignupService {
         emailVerification.sendCode(email);
     }
 
-    public String signup(SignupCommand command) {
+    public SignupResult signup(SignupCommand command) {
         requireAvailableEmail(command.email()); //중복 이메일 검사
         try {
             return emailVerification.withVerifiedEmail(command.email(), command.verificationToken(),
@@ -30,7 +32,7 @@ public class SignupService {
 
     private void requireAvailableEmail(String email) {
         if (!accounts.isEmailAvailable(email)) {
-            throw new EmailAlreadyUsedException();
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_USED);
         }
     }
 }

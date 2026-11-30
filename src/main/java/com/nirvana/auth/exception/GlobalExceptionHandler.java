@@ -23,9 +23,14 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    @ExceptionHandler(AuthException.class)
-    ResponseEntity<ApiResponse<Void>> handleAuthException(AuthException exception) {
-        return respond(exception.errorCode(), traceId());
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {
+        ErrorCode errorCode = exception.getErrorCode();
+        String traceId = traceId();
+        if (errorCode.status().is5xxServerError()) {
+            log.warn("Auth request failed. code={} traceId={}", errorCode.code(), traceId, exception);
+        }
+        return ResponseEntity.status(errorCode.status()).body(body(errorCode, traceId));
     }
 
     @Override
@@ -35,9 +40,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         var details = exception.getBindingResult().getFieldErrors().stream()
                 .map(error -> new ApiResponse.FieldViolation(
                         signup ? signupInputField(error.getField()) : error.getField(),
-                        error.getCode(), error.getDefaultMessage()))
+                        error.getDefaultMessage()))
                 .toList();
-        var errorCode = ErrorCode.INVALID_REQUEST;
+        var errorCode = ErrorCode.VALIDATION_FAILED;
         var body = new ApiResponse<Void>(false, null,
                 new ApiResponse.ApiError(errorCode.code(), errorCode.message(), traceId(), details));
         return handleExceptionInternal(exception, body, headers, status, request);
@@ -46,7 +51,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return handleExceptionInternal(exception, body(ErrorCode.INVALID_JSON, traceId()), headers, status, request);
+        return handleExceptionInternal(exception, body(ErrorCode.INVALID_REQUEST, traceId()), headers, status, request);
     }
 
     @Override
@@ -56,10 +61,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             String traceId = traceId();
             if (status.is5xxServerError()) {
                 log.error("Auth request failed. traceId={}", traceId, exception);
-                body = body(ErrorCode.INTERNAL_SERVER_ERROR, traceId);
-            } else {
-                body = frameworkError(status, traceId);
             }
+            body = body(forStatus(status), traceId);
         }
         return super.handleExceptionInternal(exception, body, headers, status, request);
     }
@@ -69,14 +72,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String traceId = traceId();
         if (exception instanceof ErrorResponse error && !error.getStatusCode().is5xxServerError()) {
             return ResponseEntity.status(error.getStatusCode()).headers(error.getHeaders())
-                    .body(frameworkError(error.getStatusCode(), traceId));
+                    .body(body(forStatus(error.getStatusCode()), traceId));
         }
 
         log.error("Auth request failed. traceId={}", traceId, exception);
-        return respond(ErrorCode.INTERNAL_SERVER_ERROR, traceId);
-    }
-
-    private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode errorCode, String traceId) {
+        ErrorCode errorCode = ErrorCode.INTERNAL_SERVER_ERROR;
         return ResponseEntity.status(errorCode.status()).body(body(errorCode, traceId));
     }
 
@@ -84,15 +84,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new ApiResponse<>(false, null, new ApiResponse.ApiError(errorCode.code(), errorCode.message(), traceId));
     }
 
-    private static ApiResponse<Void> frameworkError(HttpStatusCode status, String traceId) {
-        return new ApiResponse<>(false, null,
-                new ApiResponse.ApiError("HTTP_" + status.value(), "요청을 처리할 수 없습니다.", traceId));
+    // 프레임워크가 정한 HTTP 상태는 유지하고 본문 코드만 공통 코드로 맞춘다.
+    // 위 표에 없는 4xx(406·413·415 등)는 INVALID_REQUEST, 그 외 5xx는 INTERNAL_SERVER_ERROR.
+    private static ErrorCode forStatus(HttpStatusCode status) {
+        return switch (status.value()) {
+            case 401 -> ErrorCode.UNAUTHORIZED;
+            case 403 -> ErrorCode.FORBIDDEN;
+            case 404 -> ErrorCode.NOT_FOUND;
+            case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
+            case 503 -> ErrorCode.SERVICE_UNAVAILABLE;
+            default -> status.is4xxClientError() ? ErrorCode.INVALID_REQUEST : ErrorCode.INTERNAL_SERVER_ERROR;
+        };
     }
 
     private static String signupInputField(String field) {
         return switch (field) {
-            case "passwordLengthValid", "passwordWithinBcryptLimit" -> "password";
+            case "passwordLengthValid", "passwordCompositionValid", "passwordWithinBcryptLimit" -> "password";
             case "passwordConfirmed" -> "passwordConfirmation";
+            case "nameValid" -> "name";
             case "countryCodeValid" -> "countryCode";
             default -> field;
         };

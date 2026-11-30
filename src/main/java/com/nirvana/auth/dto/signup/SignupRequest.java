@@ -22,9 +22,9 @@ public record SignupRequest(
         String password,
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotBlank String passwordConfirmation,
         @NotBlank @Size(max = 100) String name,
-        @NotBlank @Size(max = 20) @Pattern(regexp = "\\+?[0-9]+") String phone,
+        @NotBlank @Size(max = 20) @Pattern(regexp = "\\+?[0-9]+", message = "휴대전화 번호는 숫자만 입력해주세요.") String phone,
         Gender gender,
-        @Pattern(regexp = "[a-zA-Z]{2}") String countryCode,
+        @Pattern(regexp = "[a-zA-Z]{2}", message = "국가 코드는 영문 2자리로 입력해주세요.") String countryCode,
         @NotNull(message = "필수 약관 동의 여부를 입력해주세요.")
         @AssertTrue(message = "필수 약관에 동의해야 가입할 수 있습니다.")
         Boolean requiredTermsAgreed,

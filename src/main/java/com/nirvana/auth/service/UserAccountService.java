@@ -5,6 +5,7 @@ import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.account.AccountDetails;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
+import com.nirvana.auth.dto.signup.SignupResult;
 import com.nirvana.auth.repository.OutboxEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.time.LocalDateTime;
@@ -28,7 +29,7 @@ public class UserAccountService {
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Transactional(timeout = 30)
-    public String register(SignupCommand command) {
+    public SignupResult register(SignupCommand command) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         UserAccount account = UserAccount.generalBuilder()
                 .email(command.email())
@@ -43,7 +44,7 @@ public class UserAccountService {
                 account.getUuid(), command.name().strip(), countryCode);
         outbox.save(new OutboxEvent(event.eventId(), "USER", event.userUuid(), event.eventType(),
                 json.writeValueAsString(event), now));
-        return account.getUuid();
+        return new SignupResult(account.getUuid(), account.getStatus());
     }
 
     public Optional<AccountDetails> findAccount(String uuid) {

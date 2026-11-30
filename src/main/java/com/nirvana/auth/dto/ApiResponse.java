@@ -18,6 +18,6 @@ public record ApiResponse<T>(boolean success, T data, ApiError error) {
         }
     }
 
-    public record FieldViolation(String field, String code, String message) {
+    public record FieldViolation(String field, String reason) {
     }
 }
