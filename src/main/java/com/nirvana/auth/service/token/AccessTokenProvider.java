@@ -51,7 +51,7 @@ public class AccessTokenProvider {
         this(properties, Clock.systemUTC());
     }
 
-    AccessTokenProvider(JwtProperties properties, Clock clock) {
+    public AccessTokenProvider(JwtProperties properties, Clock clock) {
         this.properties = properties;
         this.clock = clock;
         this.signer = signer(properties.privateKey());
@@ -88,7 +88,7 @@ public class AccessTokenProvider {
         } catch (JOSEException exception) {
             throw new IllegalStateException("Access Token 서명에 실패했습니다.", exception);
         }
-        return new IssuedAccessToken(jwt.serialize(), jti, expiresAt);
+        return new IssuedAccessToken(jwt.serialize(), jti, issuedAt, expiresAt);
     }
 
     private static JWSSigner signer(String pem) {

@@ -93,7 +93,8 @@ class AccessTokenProviderTest {
     void failsStartupWhenSigningKeyIsNotConfigured() {
         new ApplicationContextRunner()
                 .withUserConfiguration(JwtConfiguration.class, AccessTokenProvider.class)
-                .withPropertyValues("auth.jwt.issuer=auth-service", "auth.jwt.access-token-ttl=15m")
+                .withPropertyValues("auth.jwt.issuer=auth-service", "auth.jwt.access-token-ttl=15m",
+                        "auth.session.refresh-token-ttl=14d", "auth.session.max-lifetime=30d")
                 .run(context -> assertThat(context).hasFailed());
     }
 
