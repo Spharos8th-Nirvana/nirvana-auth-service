@@ -19,6 +19,7 @@ import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
+import com.nirvana.auth.support.TestJwtKeys;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,8 @@ import org.springframework.restdocs.RestDocumentationContextProvider;
 import org.springframework.restdocs.RestDocumentationExtension;
 import org.springframework.restdocs.templates.TemplateFormats;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -87,6 +90,11 @@ class SignupApiDocumentationTest {
     private SignupService signup;
 
     private MockMvc mvc;
+
+    @DynamicPropertySource
+    static void jwtKeys(DynamicPropertyRegistry registry) {
+        TestJwtKeys.register(registry);
+    }
 
     @BeforeEach
     void setUp(RestDocumentationContextProvider restDocumentation) {

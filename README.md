@@ -25,6 +25,30 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 개발과 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
 
+## 로그인 토큰 서명 키 (RS256)
+
+Auth는 Access Token을 RSA 개인키로 서명하고, Gateway는 짝이 되는 공개키로 검증합니다. **키가 설정되지 않으면 Auth는 기동하지 않습니다.** 키 파일(`*.pem`)은 커밋하지 않습니다.
+
+1. Git Bash에서 키 쌍을 만듭니다(2048비트 이상, PKCS#8).
+
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-jwt-private.pem
+   openssl pkey -in auth-jwt-private.pem -pubout -out auth-jwt-public.pem
+   ```
+
+2. Auth 실행 환경에 아래 값을 설정합니다. 로컬은 IntelliJ 실행 설정, 서버는 env 파일에 넣습니다.
+
+   | 환경변수 | 값 |
+   | --- | --- |
+   | `AUTH_JWT_KEY_ID` | 키 이름(`kid`). 예: `auth-2026-11` |
+   | `AUTH_JWT_PRIVATE_KEY` | `auth-jwt-private.pem` 내용 전체. 한 줄로 넣을 때는 줄바꿈을 `\n`으로 적습니다 |
+   | `AUTH_JWT_ISSUER` | 선택. 기본값 `auth-service`. Gateway의 `gateway.jwt.issuer`와 같아야 합니다 |
+   | `AUTH_JWT_ACCESS_TOKEN_TTL` | 선택. 기본값 `15m` |
+
+3. 공개키(`auth-jwt-public.pem`)는 Gateway 설정 `gateway.jwt.public-keys.{kid}`에 넣습니다. 개인키는 config-repo에 올리지 않습니다.
+
+테스트는 실행할 때마다 임시 키 쌍을 만들어 사용합니다.
+
 ## 이메일 회원가입 (Gmail)
 
 Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://support.google.com/mail/answer/185833)를 발급합니다. IntelliJ 실행 설정이나 현재 셸에 아래 환경변수를 설정한 뒤 Auth를 시작합니다. 기존 MySQL 연결 설정도 필요합니다.
