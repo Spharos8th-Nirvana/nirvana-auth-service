@@ -87,6 +87,16 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 같은 이메일로 5회 연속 실패하면 5분 동안 `429 LOGIN_LOCKED`를 반환합니다. 없는 이메일도 똑같이 셉니다. 마지막 실패 후 5분 동안 실패가 없거나 로그인에 성공하면 횟수가 초기화됩니다. 운영자·관리자 로그인과는 따로 셉니다.
 - 로그인할 때마다 브라우저 세션(`sid`)이 새로 생기고 Redis에 저장됩니다. Refresh Token은 14일, 최초 로그인부터 최대 30일까지 재발급할 수 있습니다.
 
+## 토큰 재발급·로그아웃
+
+| 요청 | JSON 본문 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/token/refresh` | `{"refreshToken"}` | `200`, `data.accessToken`, `refreshToken`(새 값), `expiresIn`. 보낸 refreshToken은 더 쓸 수 없습니다. 무효·이미 사용·30일 초과면 `401 UNAUTHORIZED` |
+| `POST /api/v1/auth/logout` | `{"refreshToken"}` (없어도 됨) | 항상 `204`. 그 브라우저의 세션만 끊고, `auth:revoked-sid:{sid}`를 남은 Access 수명만큼 등록합니다 |
+
+- 이미 사용한 refreshToken이 다시 오면 탈취로 보고 그 세션을 끊습니다. 프론트는 동시에 401을 받아도 재발급을 한 번만 보내야 합니다(AUTH-98).
+- Redis에 접근할 수 없으면 두 API 모두 `503 SERVICE_UNAVAILABLE`입니다. 로그아웃도 세션을 끊지 못한 경우 204 대신 503으로 알립니다.
+
 ## API 문서
 
 - 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.
