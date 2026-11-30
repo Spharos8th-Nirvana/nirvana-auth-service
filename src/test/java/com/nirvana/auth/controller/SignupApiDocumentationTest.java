@@ -5,9 +5,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
-import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.documentationConfiguration;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,43 +14,12 @@ import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.signup.SignupResult;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
-import com.nirvana.auth.service.SignupEmailVerificationService;
-import com.nirvana.auth.service.SignupService;
-import com.nirvana.auth.service.UserAccountService;
-import com.nirvana.auth.support.TestJwtKeys;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.restdocs.RestDocumentationContextProvider;
-import org.springframework.restdocs.RestDocumentationExtension;
-import org.springframework.restdocs.templates.TemplateFormats;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 
-@ActiveProfiles("local")
-@SpringBootTest(properties = {
-    "auth.outbox.publishing-enabled=false",
-    "spring.mail.username=sender@example.invalid",
-    "spring.mail.password=unused-test-password",
-    "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
-            + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
-            + "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration"
-})
-@ExtendWith(RestDocumentationExtension.class)
-class SignupApiDocumentationTest {
+class SignupApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final String SEND = "/api/v1/auth/signup/email-verification/send";
     private static final String VERIFY = "/api/v1/auth/signup/email-verification/verify";
     private static final String SIGNUP = "/api/v1/auth/signup";
@@ -76,33 +43,6 @@ class SignupApiDocumentationTest {
               "verificationToken": "5d6acd75-b9bd-4dbc-850a-247fc5c0b549"
             }
             """;
-
-    @Autowired
-    private WebApplicationContext context;
-
-    @MockitoBean
-    private UserAccountService accounts;
-
-    @MockitoBean
-    private SignupEmailVerificationService verification;
-
-    @MockitoSpyBean
-    private SignupService signup;
-
-    private MockMvc mvc;
-
-    @DynamicPropertySource
-    static void jwtKeys(DynamicPropertyRegistry registry) {
-        TestJwtKeys.register(registry);
-    }
-
-    @BeforeEach
-    void setUp(RestDocumentationContextProvider restDocumentation) {
-        mvc = MockMvcBuilders.webAppContextSetup(context)
-                .apply(documentationConfiguration(restDocumentation).snippets()
-                        .withTemplateFormat(TemplateFormats.markdown()))
-                .build();
-    }
 
     @Test
     void documentsSuccessfulSendWithoutResponseBody() throws Exception {
@@ -222,14 +162,4 @@ class SignupApiDocumentationTest {
                 .andExpect(jsonPath("$.paths['" + SIGNUP + "'].post.responses['409']").exists());
     }
 
-    private ResultActions submit(String path, String body) throws Exception {
-        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    private ResultActions expectError(ResultActions response, int statusCode, String code) throws Exception {
-        return response.andExpect(status().is(statusCode))
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.error.code").value(code))
-                .andExpect(jsonPath("$.error.traceId").isNotEmpty());
-    }
 }

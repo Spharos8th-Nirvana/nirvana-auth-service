@@ -78,6 +78,15 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 입력값 검증에 실패하면 `400 VALIDATION_FAILED`와 `error.details` 배열을 반환합니다. 각 항목의 `field`는 요청 JSON의 필드 이름이고 `reason`은 표시할 문구입니다. 예를 들어 필수 약관에 동의하지 않으면 `field`가 `requiredTermsAgreed`인 항목이 내려갑니다. JSON 본문을 읽을 수 없거나 타입이 맞지 않으면 `400 INVALID_REQUEST`입니다. 오류 코드는 팀 공통 코드(`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL_SERVER_ERROR`)와 Auth 업무 코드를 씁니다.
 
+## 일반 회원 로그인
+
+`POST /api/v1/auth/login`에 `{"email", "password"}`를 보내면 `200`과 `data.accessToken`, `refreshToken`, `expiresIn`(초), `accountUuid`, `accountType`(`USER`), `status`를 반환합니다. 실행하려면 위의 서명 키와 Redis가 필요합니다.
+
+- `ACTIVE`, `PENDING_REGISTRATION`, `WITHDRAWN_PENDING` 계정이 로그인할 수 있습니다. 프론트는 `status`로 화면을 구분합니다.
+- 이메일이 없거나 비밀번호가 틀리면 둘을 구분하지 않고 `401 INVALID_CREDENTIALS`를 반환합니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`입니다.
+- 같은 이메일로 5회 연속 실패하면 5분 동안 `429 LOGIN_LOCKED`를 반환합니다. 없는 이메일도 똑같이 셉니다. 마지막 실패 후 5분 동안 실패가 없거나 로그인에 성공하면 횟수가 초기화됩니다. 운영자·관리자 로그인과는 따로 셉니다.
+- 로그인할 때마다 브라우저 세션(`sid`)이 새로 생기고 Redis에 저장됩니다. Refresh Token은 14일, 최초 로그인부터 최대 30일까지 재발급할 수 있습니다.
+
 ## API 문서
 
 - 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.

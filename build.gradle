@@ -76,7 +76,13 @@ def restDocs = tasks.register('restDocs') {
             'signup/invalid-token': '회원가입 · 400 INVALID_EMAIL_VERIFICATION_TOKEN',
             'signup/validation-failed': '회원가입 · 400 VALIDATION_FAILED',
             'signup/email-already-used': '회원가입 · 409 EMAIL_ALREADY_USED',
-            'signup/internal-error': '회원가입 · 500 INTERNAL_SERVER_ERROR'
+            'signup/internal-error': '회원가입 · 500 INTERNAL_SERVER_ERROR',
+            'login/succeeded': '일반 회원 로그인 · 200',
+            'login/validation-failed': '일반 회원 로그인 · 400 VALIDATION_FAILED',
+            'login/invalid-credentials': '일반 회원 로그인 · 401 INVALID_CREDENTIALS',
+            'login/account-suspended': '일반 회원 로그인 · 403 ACCOUNT_SUSPENDED',
+            'login/login-locked': '일반 회원 로그인 · 429 LOGIN_LOCKED',
+            'login/service-unavailable': '일반 회원 로그인 · 503 SERVICE_UNAVAILABLE'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")
@@ -86,7 +92,7 @@ def restDocs = tasks.register('restDocs') {
         }
         def output = document.get().asFile
         output.parentFile.mkdirs()
-        output.setText("# Auth 이메일 회원가입 API\n\n" + sections.join('\n\n'), 'UTF-8')
+        output.setText("# Auth API\n\n" + sections.join('\n\n'), 'UTF-8')
     }
 }
 
