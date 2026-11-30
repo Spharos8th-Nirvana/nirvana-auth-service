@@ -11,6 +11,7 @@ import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupRequest;
 import com.nirvana.auth.dto.signup.SignupResponse;
+import com.nirvana.auth.dto.signup.SignupResult;
 import com.nirvana.auth.service.SignupService;
 
 import jakarta.validation.Valid;
@@ -23,12 +24,12 @@ public class EmailSignupController implements EmailSignupApi {
     private final SignupService signupService;
 
     @Override
-    @PostMapping(path = "/signup", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PostMapping(path = "/api/v1/auth/signup", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
         var command = new SignupCommand(request.email(), request.password(), request.phone(),
                 request.name(), request.countryCode(), request.verificationToken());
-        String userUuid = signupService.signup(command);
-        return ApiResponse.ok(new SignupResponse(userUuid));
+        SignupResult result = signupService.signup(command);
+        return ApiResponse.ok(SignupResponse.from(result));
     }
 }

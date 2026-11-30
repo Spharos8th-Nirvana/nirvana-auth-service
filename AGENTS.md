@@ -1,26 +1,19 @@
 # 저장소 작업 지침
 
+## 기준 문서와 우선순위
+
+- [팀 공통 컨벤션](https://github.com/Spharos8th-Nirvana/nirvana-docs/blob/main/nirvana-conventions/README.md)을 먼저 따르고, 작업 종류에 맞는 문서(백엔드: 04·05·07·08·09·10·11)를 읽습니다. 컨벤션 README의 "AI 에이전트 공통 지침"을 따릅니다.
+- 충돌 시 우선순위: 보안·법적 요구사항 → 확정된 요구사항·API 계약·데이터 소유권 → 팀 공통 컨벤션 → 이 문서. 이 문서는 Auth 저장소에 필요한 추가 규칙만 담으며 상위 기준을 완화하지 않습니다.
+
+## 작업 지침
+
 - 작업 전에 [README.md](README.md)와 [CONTRIBUTING.md](CONTRIBUTING.md)를 확인합니다.
-- 팀 컨벤션에서 작업에 해당하는 항목을 확인하고 기존 구조와 API 계약을 따릅니다.
 - 기능 구현이나 버그 수정 요청을 받으면 해당 레포에서 관련 이슈를 검색합니다. 관련 이슈가 없으면 [조직 공용 이슈 템플릿](https://github.com/Spharos8th-Nirvana/.github/tree/main/.github/ISSUE_TEMPLATE)으로 이슈를 자동 생성합니다. 단순 문서 수정은 이슈 없이 PR로 진행할 수 있습니다.
 - 변경 후 관련 빌드와 테스트를 실행하고, 실행 여부와 결과를 기록합니다.
 
-## 단계별 작업 방식
-
-- 한 번에 현재 체크리스트 항목 하나만 구현합니다.
-- 구현이 끝나면 추가·수정한 코드, 의존성, 검증 결과를 설명하고 사용자가 코드를 확인하고 질문할 시간을 둡니다.
-- 각 단계의 검증 결과를 보고할 때 커밋에 들어갈 변경 범위와 현재 커밋 상태를 먼저 알립니다. 사용자가 직접 테스트하는 경우에는 테스트가 끝났다고 알려주는 시점에 커밋 여부를 확인합니다.
-- 사용자가 커밋을 승인하면 해당 단계의 변경만 커밋합니다. 한 파일에 여러 단계의 변경이 섞인 경우 커밋에 포함할 변경을 먼저 확인합니다.
-- 미커밋 단계가 있으면 다음 단계의 파일을 수정하기 전에 멈춥니다. 사용자가 커밋을 승인하거나 커밋을 보류한 채 진행하라고 명시한 뒤에만 다음 단계를 시작합니다.
-- 정책이나 API 계약에 결정이 필요한 항목은 해당 단계에서 사용자에게 확인합니다.
-- HTTP 처리는 `controller`, 업무와 트랜잭션은 `service`, DB 접근은 `repository`에 둡니다. DTO는 `dto`, 예외와 오류 처리는 `exception`에 모읍니다.
-
 ## Auth API 응답·예외 처리
 
-- API를 추가하거나 수정할 때 기존 `ApiResponse<T>`, `ErrorCode`, `GlobalExceptionHandler`를 먼저 확인하고 재사용합니다.
-- 컨트롤러는 요청 검증과 성공 응답을 담당합니다. 업무 규칙 위반은 서비스에서 `ErrorCode`를 담은 `AuthException` 계열로 전달하고, 오류 응답은 `GlobalExceptionHandler`에서 공통으로 만듭니다.
-- 오류 응답의 기존 HTTP 상태, 공개 오류 코드, `success`, `data`, `error` 필드를 유지합니다. `error`에는 `code`, `message`, `traceId`를 담습니다. 기존 `204 No Content` 응답에는 본문을 추가하지 않습니다.
-- 검증 실패와 잘못된 JSON은 400으로 응답합니다. 예상하지 못한 오류는 상세 원인을 서버 로그에 남기고 클라이언트에는 일반 500 응답을 반환합니다. 예외 처리 변경 시 401·403·404·405 상태가 유지되는지 확인합니다.
-- HTTP 상태는 실패 유형을 나타내고, `error.code`는 프론트가 실패 원인과 다음 동작을 구분하는 데 사용합니다.
-- DTO 입력 검증 실패는 `400 INVALID_REQUEST`로 반환하고, `error.details`에 요청 필드명·검증 코드·메시지를 담습니다. 약관 미동의나 비밀번호 확인 불일치처럼 입력란을 수정하면 되는 오류에는 별도 최상위 코드를 추가하지 않습니다.
-- 계정 중복, 인증 증빙 만료, 재발송 제한처럼 프론트의 안내나 다음 동작이 달라지는 업무 오류는 별도 `error.code`로 구분합니다. 예를 들어 이메일 중복은 `409 EMAIL_ALREADY_USED`, 가입 인증 토큰 오류는 `400 INVALID_EMAIL_VERIFICATION_TOKEN`, 재발송 제한은 `429 EMAIL_RESEND_TOO_SOON`을 사용합니다.
+- 응답 형식과 예외 처리는 팀 컨벤션 05 §5.3, 07 §7.2와 명세 '에러 코드' 시트를 따릅니다.
+- 업무 오류는 서비스에서 `BusinessException(ErrorCode)`로 던지고, 오류 응답은 `GlobalExceptionHandler`가 만듭니다. 오류마다 Exception 클래스를 새로 만들지 않습니다.
+- 공통 코드(`VALIDATION_FAILED`, `INVALID_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL_SERVER_ERROR`)는 다른 서비스와 같은 이름·의미로 씁니다. Auth 업무 코드는 명세 에러 코드 시트 B의 이름을 씁니다.
+- 기존 오류 응답의 HTTP 상태나 공개 코드를 바꾸는 변경은 Breaking Change로 보고, PR에 영향 받는 곳(Frontend, Gateway, 다른 서비스)을 적습니다.

@@ -38,12 +38,12 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 | 요청 | JSON 본문 | 성공 응답 |
 | --- | --- | --- |
-| `POST /signup/email-verification/send` | `{"email":"확인할 수 있는 테스트 메일 주소"}` | `204`. 가입할 수 있는 이메일이면 인증번호를 발송합니다. 이미 가입된 이메일은 `409 EMAIL_ALREADY_USED`를 반환합니다. |
-| `POST /signup/email-verification/verify` | `{"email":"발송 요청에 사용한 주소","code":"받은 6자리 코드"}` | `200`, `data.verificationToken` |
+| `POST /api/v1/auth/signup/email-verification/send` | `{"email":"확인할 수 있는 테스트 메일 주소"}` | `204`. 가입할 수 있는 이메일이면 인증번호를 발송합니다. 이미 가입된 이메일은 `409 EMAIL_ALREADY_USED`를 반환합니다. |
+| `POST /api/v1/auth/signup/email-verification/verify` | `{"email":"발송 요청에 사용한 주소","code":"받은 6자리 코드"}` | `200`, `data.verificationToken` |
 
-인증번호는 발송 후 5분 동안 유효합니다. 가입 토큰은 인증번호 확인에 성공한 시점부터 30분 동안 유효합니다. 로컬 테스트에서는 발송 후 1분이 지나야 재발송할 수 있고, 코드 확인에 5회 실패하면 새 코드를 받아야 합니다. 인증 상태는 Redis에 저장합니다. Redis에 접근할 수 없으면 가입 인증은 `503 EMAIL_VERIFICATION_UNAVAILABLE`로 응답합니다. 로컬 Auth는 Gmail SMTP를 사용해 테스트 메일을 실제 주소로 보냅니다. 필수 약관에 동의한 뒤 발송·검증을 진행합니다. `POST /signup`에는 이메일, 인증 증빙(`verificationToken`), 나머지 가입 정보 및 필수 약관 동의 여부를 전달합니다. 가입 시 이메일 중복을 다시 확인합니다. 배포용 Notification 발송은 후속 단계입니다.
+인증번호는 발송 후 5분 동안 유효합니다. 가입 토큰은 인증번호 확인에 성공한 시점부터 30분 동안 유효합니다. 로컬 테스트에서는 발송 후 1분이 지나야 재발송할 수 있고, 코드 확인에 5회 실패하면 새 코드를 받아야 합니다. 인증 상태는 Redis에 저장합니다. Redis에 접근할 수 없으면 가입 인증은 `503 SERVICE_UNAVAILABLE`로 응답합니다. 로컬 Auth는 Gmail SMTP를 사용해 테스트 메일을 실제 주소로 보냅니다. 필수 약관에 동의한 뒤 발송·검증을 진행합니다. `POST /api/v1/auth/signup`에는 이메일, 인증 증빙(`verificationToken`), 나머지 가입 정보 및 필수 약관 동의 여부를 전달합니다. 가입 시 이메일 중복을 다시 확인합니다. 배포용 Notification 발송은 후속 단계입니다.
 
-가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `202 Accepted`와 `data.userUuid`를 반환합니다. 응답은 가입 요청 접수를 뜻합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다.
+가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다.
 
 ### 가입 후 프로필 생성 이벤트
 
@@ -52,7 +52,7 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 이벤트에는 `eventId`, `eventType`, `userUuid`, `name`, `countryCode`가 들어갑니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
 - 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
 
-입력값 검증에 실패하면 `400 INVALID_REQUEST`와 `error.details` 배열을 반환합니다. 각 항목의 `field`는 요청 JSON의 필드 이름이고, `code`는 검증 제약 이름, `message`는 표시할 문구입니다. 예를 들어 필수 약관에 동의하지 않으면 `requiredTermsAgreed`에 `AssertTrue` 오류가 내려갑니다.
+입력값 검증에 실패하면 `400 VALIDATION_FAILED`와 `error.details` 배열을 반환합니다. 각 항목의 `field`는 요청 JSON의 필드 이름이고 `reason`은 표시할 문구입니다. 예를 들어 필수 약관에 동의하지 않으면 `field`가 `requiredTermsAgreed`인 항목이 내려갑니다. JSON 본문을 읽을 수 없거나 타입이 맞지 않으면 `400 INVALID_REQUEST`입니다. 오류 코드는 팀 공통 코드(`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL_SERVER_ERROR`)와 Auth 업무 코드를 씁니다.
 
 ## API 문서
 

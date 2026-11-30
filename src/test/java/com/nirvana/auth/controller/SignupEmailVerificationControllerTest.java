@@ -24,7 +24,7 @@ import com.nirvana.auth.service.UserAccountService;
 
 class SignupEmailVerificationControllerTest {
 
-    private static final String PATH = "/signup/email-verification/send";
+    private static final String PATH = "/api/v1/auth/signup/email-verification/send";
     private static final String EMAIL = "tester@example.invalid";
     private static final String REQUEST = "{\"email\":\"tester@example.invalid\"}";
 
@@ -59,7 +59,9 @@ class SignupEmailVerificationControllerTest {
     void rejectsInvalidEmailBeforeCheckingAvailability() throws Exception {
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"invalid\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[0].field").value("email"))
+                .andExpect(jsonPath("$.error.details[0].reason").value("올바른 이메일 형식이 아닙니다."));
 
         verifyNoInteractions(accounts, verification);
     }
@@ -68,23 +70,27 @@ class SignupEmailVerificationControllerTest {
     void returnsCommonErrorForMalformedJson() throws Exception {
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_JSON"));
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
         verifyNoInteractions(accounts, verification);
     }
 
     @Test
     void preservesFrameworkAndAccessStatuses() throws Exception {
-        mvc.perform(get(PATH)).andExpect(status().isMethodNotAllowed());
-        mvc.perform(get("/missing")).andExpect(status().isNotFound());
+        mvc.perform(get(PATH)).andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error.code").value("METHOD_NOT_ALLOWED"));
+        mvc.perform(get("/missing")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
 
         when(accounts.isEmailAvailable(EMAIL))
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(REQUEST))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(REQUEST))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
     }
 
     @Test
@@ -100,7 +106,7 @@ class SignupEmailVerificationControllerTest {
 
     @Test
     void identifiesUnacceptedTermsAndPasswordMismatchByInputField() throws Exception {
-        mvc.perform(post("/signup").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
                 {
                   "email": "tester@example.invalid",
                   "password": "TestSignup1234!",
@@ -112,11 +118,11 @@ class SignupEmailVerificationControllerTest {
                 }
                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"))
-                .andExpect(jsonPath("$.error.details[?(@.field == 'requiredTermsAgreed')].message")
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[?(@.field == 'requiredTermsAgreed')].reason")
                         .value(contains("필수 약관에 동의해야 가입할 수 있습니다.")))
-                .andExpect(jsonPath("$.error.details[?(@.field == 'passwordConfirmation')].code")
-                        .value(contains("AssertTrue")));
+                .andExpect(jsonPath("$.error.details[?(@.field == 'passwordConfirmation')].reason")
+                        .value(contains("비밀번호와 비밀번호 확인이 일치하지 않습니다.")));
 
         verifyNoInteractions(accounts, verification);
     }

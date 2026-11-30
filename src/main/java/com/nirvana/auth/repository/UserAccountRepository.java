@@ -1,16 +1,13 @@
 package com.nirvana.auth.repository;
 
+import com.nirvana.auth.domain.UserAccount;
 import java.util.Optional;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.nirvana.auth.domain.UserAccount;
-
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long> {
-
     Optional<UserAccount> findByUuid(String uuid);
 
     boolean existsByEmailActive(String email);

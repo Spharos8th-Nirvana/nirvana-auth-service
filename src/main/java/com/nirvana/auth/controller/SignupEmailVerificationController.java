@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/signup/email-verification")
+@RequestMapping("/api/v1/auth/signup/email-verification")
 
 public class SignupEmailVerificationController implements SignupEmailVerificationApi {
 

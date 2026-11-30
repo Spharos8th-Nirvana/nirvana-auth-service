@@ -7,8 +7,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.nirvana.auth.exception.EmailVerificationException;
-import com.nirvana.auth.exception.EmailVerificationException.Reason;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.SignupVerificationRedisRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -59,40 +59,40 @@ class SignupEmailVerificationServiceTest {
         var second = newService();
         UUID token = second.verifyCode(email, code);
         assertThat(redis.getExpire(key("token"), TimeUnit.SECONDS)).isBetween(1795L, 1800L);
-        expect(Reason.INVALID_CODE, () -> verification.verifyCode(email, code));
-        expect(Reason.INVALID_VERIFICATION_TOKEN, () -> verification.consumeVerification("other@example.invalid", token));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE, () -> verification.verifyCode(email, code));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN, () -> verification.consumeVerification("other@example.invalid", token));
 
         verification.consumeVerification(email, token);
-        expect(Reason.INVALID_VERIFICATION_TOKEN, () -> second.consumeVerification(email, token));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN, () -> second.consumeVerification(email, token));
     }
 
     @Test
     void rejectsExpiredCredentials() {
         String code = sendCode();
         redis.expireAt(key("code"), Instant.EPOCH);
-        expect(Reason.INVALID_CODE, () -> verification.verifyCode(email, code));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE, () -> verification.verifyCode(email, code));
 
         redis.expireAt(key("resend"), Instant.EPOCH);
         UUID token = verification.verifyCode(email, sendCode());
         redis.expireAt(key("token"), Instant.EPOCH);
-        expect(Reason.INVALID_VERIFICATION_TOKEN, () -> verification.consumeVerification(email, token));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN, () -> verification.consumeVerification(email, token));
     }
 
     @Test
     void enforcesRetryLimitsAcrossServices() {
         String code = sendCode();
         var second = newService();
-        expect(Reason.RETRY_LATER, () -> second.sendCode(email));
+        expect(ErrorCode.EMAIL_RESEND_TOO_SOON, () -> second.sendCode(email));
         for (int attempt = 0; attempt < 5; attempt++) {
-            expect(Reason.INVALID_CODE, () -> second.verifyCode(email, "000000"));
+            expect(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE, () -> second.verifyCode(email, "000000"));
         }
-        expect(Reason.INVALID_CODE, () -> verification.verifyCode(email, code));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE, () -> verification.verifyCode(email, code));
     }
 
     @Test
     void releasesReservationWhenDeliveryFails() {
         doThrow(new MailSendException("delivery failed")).doNothing().when(mailer).send(any(SimpleMailMessage.class));
-        expect(Reason.DELIVERY_FAILED, () -> verification.sendCode(email));
+        expect(ErrorCode.EMAIL_DELIVERY_FAILED, () -> verification.sendCode(email));
         assertThat(redis.hasKey(key("code"))).isFalse();
         assertThat(redis.hasKey(key("lease"))).isFalse();
         verification.sendCode(email);
@@ -103,12 +103,12 @@ class SignupEmailVerificationServiceTest {
         UUID token = verification.verifyCode(email, sendCode());
         var second = newService();
         assertThatThrownBy(() -> verification.withVerifiedEmail(email, token, () -> {
-            expect(Reason.INVALID_VERIFICATION_TOKEN, () -> second.consumeVerification(email, token));
+            expect(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN, () -> second.consumeVerification(email, token));
             throw new IllegalStateException("save failed");
         })).isInstanceOf(IllegalStateException.class);
 
         second.consumeVerification(email, token);
-        expect(Reason.INVALID_VERIFICATION_TOKEN, () -> verification.consumeVerification(email, token));
+        expect(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN, () -> verification.consumeVerification(email, token));
     }
 
     private SignupEmailVerificationService newService() {
@@ -129,8 +129,8 @@ class SignupEmailVerificationServiceTest {
         return "auth:signup:{" + encoded + "}:" + field;
     }
 
-    private static void expect(Reason reason, Runnable action) {
+    private static void expect(ErrorCode errorCode, Runnable action) {
         assertThatThrownBy(action::run).isInstanceOfSatisfying(
-                EmailVerificationException.class, error -> assertThat(error.reason()).isEqualTo(reason));
+                BusinessException.class, error -> assertThat(error.getErrorCode()).isEqualTo(errorCode));
     }
 }

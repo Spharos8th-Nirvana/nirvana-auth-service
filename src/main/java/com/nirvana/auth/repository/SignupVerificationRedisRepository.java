@@ -1,7 +1,7 @@
 package com.nirvana.auth.repository;
 
-import com.nirvana.auth.exception.EmailVerificationException;
-import com.nirvana.auth.exception.EmailVerificationException.Reason;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -72,7 +72,7 @@ public class SignupVerificationRedisRepository {
         Keys keys = Keys.forEmail(email);
         if (!run(SAVE_CODE, List.of(keys.lock(), keys.code(), keys.resend()), owner.toString(),
                 code, CODE_SECONDS, RESEND_SECONDS)) {
-            throw new EmailVerificationException(Reason.STORAGE_UNAVAILABLE);
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -96,7 +96,7 @@ public class SignupVerificationRedisRepository {
         try {
             return Long.valueOf(1).equals(redis.execute(script, keys, (Object[]) args));
         } catch (DataAccessException exception) {
-            throw new EmailVerificationException(Reason.STORAGE_UNAVAILABLE, exception);
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, exception);
         }
     }
 

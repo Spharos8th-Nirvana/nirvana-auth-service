@@ -12,8 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nirvana.auth.exception.EmailVerificationException;
-import com.nirvana.auth.exception.EmailVerificationException.Reason;
+import com.nirvana.auth.domain.UserAccount;
+import com.nirvana.auth.dto.signup.SignupResult;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
@@ -48,9 +50,9 @@ import org.springframework.web.context.WebApplicationContext;
 })
 @ExtendWith(RestDocumentationExtension.class)
 class SignupApiDocumentationTest {
-    private static final String SEND = "/signup/email-verification/send";
-    private static final String VERIFY = "/signup/email-verification/verify";
-    private static final String SIGNUP = "/signup";
+    private static final String SEND = "/api/v1/auth/signup/email-verification/send";
+    private static final String VERIFY = "/api/v1/auth/signup/email-verification/verify";
+    private static final String SIGNUP = "/api/v1/auth/signup";
     private static final String EMAIL = "member@example.invalid";
     private static final UUID TOKEN = UUID.fromString("5d6acd75-b9bd-4dbc-850a-247fc5c0b549");
     private static final String ACCOUNT_UUID = "74497355-d7cb-494f-8220-e9eb186c1e8c";
@@ -105,15 +107,16 @@ class SignupApiDocumentationTest {
 
     @Test
     void documentsInvalidSendRequest() throws Exception {
-        expectError(submit(SEND, "{}"), 400, "INVALID_REQUEST")
+        expectError(submit(SEND, "{}"), 400, "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.error.details[0].field").value("email"))
-                .andDo(document("auth/send/invalid-request"));
+                .andExpect(jsonPath("$.error.details[0].reason").value("필수 입력 항목입니다."))
+                .andDo(document("auth/send/validation-failed"));
     }
 
     @Test
     void documentsMalformedJson() throws Exception {
-        expectError(submit(SEND, "{"), 400, "INVALID_JSON")
-                .andDo(document("auth/send/invalid-json"));
+        expectError(submit(SEND, "{"), 400, "INVALID_REQUEST")
+                .andDo(document("auth/send/invalid-request"));
     }
 
     @Test
@@ -124,14 +127,14 @@ class SignupApiDocumentationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "RETRY_LATER, 429, EMAIL_RESEND_TOO_SOON, resend-too-soon",
-        "DELIVERY_FAILED, 503, EMAIL_DELIVERY_FAILED, delivery-failed"
+        "429, EMAIL_RESEND_TOO_SOON, resend-too-soon",
+        "503, EMAIL_DELIVERY_FAILED, delivery-failed"
     })
-    void documentsEmailSendFailures(Reason reason, int statusCode, String code, String scenario) throws Exception {
+    void documentsEmailSendFailures(int statusCode, ErrorCode code, String scenario) throws Exception {
         when(accounts.isEmailAvailable(EMAIL)).thenReturn(true);
-        doThrow(new EmailVerificationException(reason)).when(verification).sendCode(EMAIL);
+        doThrow(new BusinessException(code)).when(verification).sendCode(EMAIL);
 
-        expectError(submit(SEND, SEND_BODY), statusCode, code).andDo(document("auth/send/" + scenario));
+        expectError(submit(SEND, SEND_BODY), statusCode, code.code()).andDo(document("auth/send/" + scenario));
     }
 
     @Test
@@ -145,26 +148,35 @@ class SignupApiDocumentationTest {
 
     @Test
     void documentsInvalidVerificationCode() throws Exception {
-        when(verification.verifyCode(EMAIL, "123456")).thenThrow(new EmailVerificationException(Reason.INVALID_CODE));
+        when(verification.verifyCode(EMAIL, "123456")).thenThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_CODE));
 
         expectError(submit(VERIFY, VERIFY_BODY), 400, "INVALID_EMAIL_VERIFICATION_CODE")
                 .andDo(document("auth/verify/invalid-code"));
     }
 
     @Test
+    void documentsVerificationStorageUnavailable() throws Exception {
+        when(verification.verifyCode(EMAIL, "123456")).thenThrow(new BusinessException(ErrorCode.SERVICE_UNAVAILABLE));
+
+        expectError(submit(VERIFY, VERIFY_BODY), 503, "SERVICE_UNAVAILABLE")
+                .andDo(document("auth/verify/service-unavailable"));
+    }
+
+    @Test
     void documentsSuccessfulSignup() throws Exception {
         when(accounts.isEmailAvailable(EMAIL)).thenReturn(true);
-        doReturn(ACCOUNT_UUID).when(signup).signup(any());
+        doReturn(new SignupResult(ACCOUNT_UUID, UserAccount.Status.PENDING_REGISTRATION)).when(signup).signup(any());
 
-        submit(SIGNUP, SIGNUP_BODY).andExpect(status().isAccepted())
+        submit(SIGNUP, SIGNUP_BODY).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.userUuid").value(ACCOUNT_UUID))
+                .andExpect(jsonPath("$.data.status").value("PENDING_REGISTRATION"))
                 .andDo(document("auth/signup/created"));
     }
 
     @Test
     void documentsInvalidSignupToken() throws Exception {
         when(accounts.isEmailAvailable(EMAIL)).thenReturn(true);
-        doThrow(new EmailVerificationException(Reason.INVALID_VERIFICATION_TOKEN)).when(signup).signup(any());
+        doThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN)).when(signup).signup(any());
 
         expectError(submit(SIGNUP, SIGNUP_BODY), 400, "INVALID_EMAIL_VERIFICATION_TOKEN")
                 .andDo(document("auth/signup/invalid-token"));
@@ -172,9 +184,9 @@ class SignupApiDocumentationTest {
 
     @Test
     void documentsMissingTermsAgreement() throws Exception {
-        expectError(submit(SIGNUP, SIGNUP_BODY.replace(": true", ": false")), 400, "INVALID_REQUEST")
+        expectError(submit(SIGNUP, SIGNUP_BODY.replace(": true", ": false")), 400, "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.error.details[0].field").value("requiredTermsAgreed"))
-                .andDo(document("auth/signup/invalid-request"));
+                .andDo(document("auth/signup/validation-failed"));
     }
 
     @Test
@@ -198,7 +210,7 @@ class SignupApiDocumentationTest {
                 .andExpect(jsonPath("$.paths['" + SEND + "'].post.responses['204'].content").doesNotExist())
                 .andExpect(jsonPath("$.paths['" + SEND + "'].post.responses['429']").exists())
                 .andExpect(jsonPath("$.paths['" + VERIFY + "'].post.responses['200'].content['application/json']").exists())
-                .andExpect(jsonPath("$.paths['" + SIGNUP + "'].post.responses['202'].content['application/json']").exists())
+                .andExpect(jsonPath("$.paths['" + SIGNUP + "'].post.responses['201'].content['application/json']").exists())
                 .andExpect(jsonPath("$.paths['" + SIGNUP + "'].post.responses['409']").exists());
     }
 
