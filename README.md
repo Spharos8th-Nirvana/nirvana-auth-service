@@ -97,16 +97,23 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 이미 사용한 refreshToken이 다시 오면 탈취로 보고 그 세션을 끊습니다. 프론트는 동시에 401을 받아도 재발급을 한 번만 보내야 합니다(AUTH-98).
 - Redis에 접근할 수 없으면 두 API 모두 `503 SERVICE_UNAVAILABLE`입니다. 로그아웃도 세션을 끊지 못한 경우 204 대신 503으로 알립니다.
 
-## 로그인이 필요한 API (내부 토큰)
+## 로그인이 필요한 API (내부 인증 시크릿)
 
-프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증한 뒤 `X-User-Id`, `X-Account-Type`과 Gateway가 서명한 `X-Internal-Token`(RS256, 60초)을 붙여 Auth로 넘깁니다. Auth는 내부 토큰의 서명·`kid`·`iss=gateway`·`aud=auth-service`·유효시간을 확인하고, 토큰의 `sub`·`accountType`이 두 헤더와 같을 때만 사용자로 인정합니다. 어긋나면 `401 INVALID_INTERNAL_TOKEN`, 일반 회원이 아니면 `403 FORBIDDEN`입니다.
+프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증(서명·만료·Redis 차단)한 뒤 클라이언트가 보낸 신원·시크릿 헤더를 지우고, `X-User-Id`(계정 UUID), `X-Account-Type`, `X-Internal-Token`(공유 시크릿)을 붙여 Auth로 넘깁니다. 익명 요청에는 세 헤더가 모두 없습니다.
+
+Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간으로 비교하고, 같으면 두 신원 헤더를 그대로 믿습니다.
+
+| 경우 | 응답 |
+| --- | --- |
+| 시크릿이 없거나 다름 | `401 INVALID_INTERNAL_TOKEN` |
+| `X-User-Id`가 없거나 UUID가 아님, `X-Account-Type`이 없음 | `401 UNAUTHORIZED` |
+| 일반 회원(`USER`)이 아님 | `403 FORBIDDEN` |
 
 | 환경변수 | 값 |
 | --- | --- |
-| `AUTH_GATEWAY_KEY_ID` | Gateway 내부 토큰 서명 키의 `kid` |
-| `AUTH_GATEWAY_PUBLIC_KEY` | Gateway 내부 토큰 공개키(X.509 PEM). config-repo로 배포합니다 |
+| `INTERNAL_TOKEN_SECRET` | 모든 서비스가 함께 쓰는 내부 인증 시크릿(32자 이상). Gateway·다른 서비스와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
 
-두 값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 공개키 형식이 잘못되면 기동하지 않습니다.
+값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 32자보다 짧으면 기동하지 않습니다.
 
 `GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. 성별은 아직 저장하지 않아 `gender`는 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
 

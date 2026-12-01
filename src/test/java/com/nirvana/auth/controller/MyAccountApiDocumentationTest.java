@@ -30,7 +30,7 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
         when(accounts.getMyAccount(USER)).thenReturn(new AccountDetails(USER, "member@example.com", "01012345678",
                 UserAccount.SignupType.GENERAL, UserAccount.Status.ACTIVE, Instant.parse("2026-11-30T01:02:03Z")));
 
-        request(TestInternalTokens.gateway(USER, "USER"), USER, "USER").andExpect(status().isOk())
+        request(TestInternalTokens.SECRET, USER, "USER").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userUuid").value(USER))
                 .andExpect(jsonPath("$.data.email").value("member@example.com"))
                 .andExpect(jsonPath("$.data.phone").value("01012345678"))
@@ -49,17 +49,23 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
     }
 
     @Test
-    void rejectsHeadersThatDoNotMatchSignedToken() throws Exception {
-        String token = TestInternalTokens.gateway(USER, "USER");
+    void rejectsWrongSecret() throws Exception {
+        expectError(request("wrong-" + TestInternalTokens.SECRET, USER, "USER"), 401, "INVALID_INTERNAL_TOKEN");
+        verify(accounts, never()).getMyAccount(anyString());
+    }
 
-        expectError(request(token, "11111111-1111-1111-1111-111111111111", "USER"), 401, "INVALID_INTERNAL_TOKEN");
-        expectError(request(token, USER, "ADMIN"), 401, "INVALID_INTERNAL_TOKEN");
+    @Test
+    void rejectsMissingOrMalformedIdentityHeaders() throws Exception {
+        expectError(mvc.perform(get(ME).header("X-Internal-Token", TestInternalTokens.SECRET)), 401, "UNAUTHORIZED");
+        expectError(request(TestInternalTokens.SECRET, "not-a-uuid", "USER"), 401, "UNAUTHORIZED");
+        expectError(mvc.perform(get(ME).header("X-Internal-Token", TestInternalTokens.SECRET)
+                .header("X-User-Id", USER)), 401, "UNAUTHORIZED");
         verify(accounts, never()).getMyAccount(anyString());
     }
 
     @Test
     void documentsNonUserAccount() throws Exception {
-        expectError(request(TestInternalTokens.gateway(USER, "OPERATOR"), USER, "OPERATOR"), 403, "FORBIDDEN")
+        expectError(request(TestInternalTokens.SECRET, USER, "OPERATOR"), 403, "FORBIDDEN")
                 .andDo(document("auth/me/forbidden"));
     }
 
@@ -67,7 +73,7 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
     void documentsMissingAccount() throws Exception {
         when(accounts.getMyAccount(USER)).thenThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
 
-        expectError(request(TestInternalTokens.gateway(USER, "USER"), USER, "USER"), 401, "UNAUTHORIZED")
+        expectError(request(TestInternalTokens.SECRET, USER, "USER"), 401, "UNAUTHORIZED")
                 .andDo(document("auth/me/unauthorized"));
     }
 

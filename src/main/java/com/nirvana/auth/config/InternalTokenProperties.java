@@ -3,17 +3,14 @@ package com.nirvana.auth.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Gateway가 서명한 내부 토큰(X-Internal-Token) 검증 설정 (AUTH-36·100).
- * 공개키는 config-repo로 배포한다. 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401이다.
+ * 내부 인증 공유 시크릿(X-Internal-Token) 설정 (AUTH-36, 결정 34).
+ * 모든 서비스가 같은 환경변수 INTERNAL_TOKEN_SECRET을 쓰며 config-repo에 올리지 않는다.
+ * 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401이고, 32자보다 짧으면 기동하지 않는다.
  *
- * @param audience         이 서비스의 Eureka 이름. 토큰 aud와 같아야 한다
- * @param gatewayKeyId     Gateway 서명 키의 kid
- * @param gatewayPublicKey Gateway 공개키(X.509 PEM)
+ * @param secret Gateway·서비스 간 호출이 X-Internal-Token에 담아 보내는 공유 시크릿
  */
 @ConfigurationProperties(prefix = "auth.internal-token")
 public record InternalTokenProperties(
-        String audience,
-        String gatewayKeyId,
-        String gatewayPublicKey
+        String secret
 ) {
 }
