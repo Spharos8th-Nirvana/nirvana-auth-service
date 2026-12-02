@@ -1,12 +1,12 @@
 package com.nirvana.auth.dto.signup;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.nirvana.auth.dto.PasswordPolicy;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -45,27 +45,15 @@ public record SignupRequest(
     }
 
     @JsonIgnore
-    @AssertTrue(message = "비밀번호는 8~64자여야 합니다.")
+    @AssertTrue(message = PasswordPolicy.LENGTH_MESSAGE)
     public boolean isPasswordLengthValid() {
-        if (password == null || password.isBlank()) {
-            return true;
-        }
-        int length = password.codePointCount(0, password.length());
-        return length >= 8 && length <= 64;
+        return PasswordPolicy.hasValidLength(password);
     }
 
     @JsonIgnore
-    @AssertTrue(message = "비밀번호에 영문 대문자, 소문자, 숫자, 특수문자(!@#$%^&*) 중 3종류 이상을 포함해주세요.")
+    @AssertTrue(message = PasswordPolicy.COMPOSITION_MESSAGE)
     public boolean isPasswordCompositionValid() {
-        if (password == null || password.isBlank()) {
-            return true;
-        }
-        int categories = 0;
-        categories += password.chars().anyMatch(c -> c >= 'A' && c <= 'Z') ? 1 : 0;
-        categories += password.chars().anyMatch(c -> c >= 'a' && c <= 'z') ? 1 : 0;
-        categories += password.chars().anyMatch(c -> c >= '0' && c <= '9') ? 1 : 0;
-        categories += password.chars().anyMatch(c -> "!@#$%^&*".indexOf(c) >= 0) ? 1 : 0;
-        return categories >= 3;
+        return PasswordPolicy.hasValidComposition(password);
     }
 
     @JsonIgnore
@@ -82,9 +70,9 @@ public record SignupRequest(
     }
 
     @JsonIgnore
-    @AssertTrue(message = "비밀번호는 UTF-8 기준 72바이트 이하여야 합니다.")
+    @AssertTrue(message = PasswordPolicy.BCRYPT_LIMIT_MESSAGE)
     public boolean isPasswordWithinBcryptLimit() {
-        return password == null || password.getBytes(StandardCharsets.UTF_8).length <= 72;
+        return PasswordPolicy.isWithinBcryptLimit(password);
     }
 
     @JsonIgnore
