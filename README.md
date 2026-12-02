@@ -102,6 +102,15 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
 - 운영자 계정을 만드는 API는 아직 없습니다. 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 행을 직접 넣습니다.
 
+## 관리자 로그인
+
+`POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.
+
+- `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`입니다.
+- 이메일이 없거나, 삭제됐거나, 비밀번호가 틀리면 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원·운영자 로그인과 따로 셉니다.
+- `role`(`ADMIN`·`SUPER_ADMIN`)은 토큰에 넣지 않습니다. 지금은 두 역할의 권한 차이가 없습니다.
+- 관리자 계정은 배포 때 SQL로 넣으며 생성 API는 없습니다.
+
 ## 토큰 재발급·로그아웃
 
 | 요청 | JSON 본문 | 응답 |
