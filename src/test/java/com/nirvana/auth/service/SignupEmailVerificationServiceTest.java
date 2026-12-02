@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
-import com.nirvana.auth.repository.SignupVerificationRedisRepository;
+import com.nirvana.auth.repository.EmailVerificationRedisRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -113,7 +113,7 @@ class SignupEmailVerificationServiceTest {
 
     private SignupEmailVerificationService newService() {
         return new SignupEmailVerificationService(mailer, "sender@example.invalid",
-                new SignupVerificationRedisRepository(redis));
+                new EmailVerificationRedisRepository(redis));
     }
 
     private String sendCode() {
