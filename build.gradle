@@ -94,7 +94,12 @@ def restDocs = tasks.register('restDocs') {
             'me/forbidden': '내 계정 조회 · 403 FORBIDDEN',
             'me/marketing-consents/get-succeeded': '마케팅 수신 동의 조회 · 200',
             'me/marketing-consents/change-succeeded': '마케팅 수신 동의 변경 · 200',
-            'me/marketing-consents/change-validation-failed': '마케팅 수신 동의 변경 · 400 VALIDATION_FAILED'
+            'me/marketing-consents/change-validation-failed': '마케팅 수신 동의 변경 · 400 VALIDATION_FAILED',
+            'me/password/no-content': '비밀번호 변경 · 204',
+            'me/password/validation-failed': '비밀번호 변경 · 400 VALIDATION_FAILED',
+            'me/password/password-mismatch': '비밀번호 변경 · 400 PASSWORD_MISMATCH',
+            'me/password/unauthorized': '비밀번호 변경 · 401 UNAUTHORIZED',
+            'me/password/forbidden': '비밀번호 변경 · 403 FORBIDDEN'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")
