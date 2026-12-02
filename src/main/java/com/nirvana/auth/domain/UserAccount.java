@@ -41,6 +41,10 @@ public class UserAccount {
     @Column(nullable = false, length = 20)
     private String phone;
 
+    @Getter
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SignupType signupType;
@@ -61,6 +65,7 @@ public class UserAccount {
             String email,
             String passwordHash,
             String phone,
+            Gender gender,
             LocalDateTime requiredTermsAgreedAt
     ) {
         UserAccount account = new UserAccount();
@@ -68,11 +73,17 @@ public class UserAccount {
         account.email = Objects.requireNonNull(email, "email");
         account.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
         account.phone = Objects.requireNonNull(phone, "phone");
+        account.gender = gender;
         account.requiredTermsAgreedAt =
                 Objects.requireNonNull(requiredTermsAgreedAt, "requiredTermsAgreedAt");
         account.signupType = SignupType.GENERAL;
         account.status = Status.PENDING_REGISTRATION;
         return account;
+    }
+
+    /** 선택 입력. 입력하지 않으면 NULL로 저장한다 (AUTH-03). */
+    public enum Gender {
+        MALE, FEMALE
     }
 
     public enum SignupType {

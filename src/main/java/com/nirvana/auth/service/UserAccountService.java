@@ -35,6 +35,7 @@ public class UserAccountService {
                 .email(command.email())
                 .passwordHash(passwordEncoder.encode(command.password()))
                 .phone(command.phone())
+                .gender(command.gender())
                 .requiredTermsAgreedAt(now)
                 .build();
         accounts.save(account);

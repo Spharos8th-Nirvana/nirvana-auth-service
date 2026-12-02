@@ -2,7 +2,9 @@ package com.nirvana.auth.dto.signup;
 
 import java.util.UUID;
 
-public record SignupCommand(String email, String password, String phone, String name,
+import com.nirvana.auth.domain.UserAccount;
+
+public record SignupCommand(String email, String password, String phone, UserAccount.Gender gender, String name,
                             String countryCode, UUID verificationToken) {
     @Override
     public String toString() {
