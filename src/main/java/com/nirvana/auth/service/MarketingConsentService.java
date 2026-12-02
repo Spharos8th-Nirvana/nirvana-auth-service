@@ -13,6 +13,7 @@ import com.nirvana.auth.repository.OutboxEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -39,7 +40,7 @@ public class MarketingConsentService {
 
     /** 내 마케팅 수신 동의 (AUTH-92). 계정이 없거나 탈퇴 완료면 401 UNAUTHORIZED. */
     public MarketingConsentResponse get(String userUuid) {
-        requireAccount(userUuid);
+        requireAccount(accounts.findByUuid(userUuid));
         return consents.findByUserUuid(userUuid)
                 .map(MarketingConsentResponse::from)
                 .orElse(MarketingConsentResponse.NONE);
@@ -51,7 +52,8 @@ public class MarketingConsentService {
      */
     @Transactional(timeout = 10)
     public MarketingConsentResponse change(String userUuid, Boolean emailAllowed, Boolean smsAllowed) {
-        UserAccount account = requireAccount(userUuid);
+        // The account row exists even for members who do not have a consent row yet.
+        UserAccount account = requireAccount(accounts.findByUuidForUpdate(userUuid));
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         MarketingConsent consent = consents.findByUserUuidForUpdate(userUuid)
                 .orElseGet(() -> consents.saveAndFlush(MarketingConsent.atSignup(account, false, false, now)));
@@ -62,9 +64,9 @@ public class MarketingConsentService {
         return MarketingConsentResponse.from(consent);
     }
 
-    private UserAccount requireAccount(String userUuid) {
-        return accounts.findByUuid(userUuid)
-                .filter(account -> account.getStatus() != UserAccount.Status.WITHDRAWN)
+    private UserAccount requireAccount(Optional<UserAccount> account) {
+        return account
+                .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
