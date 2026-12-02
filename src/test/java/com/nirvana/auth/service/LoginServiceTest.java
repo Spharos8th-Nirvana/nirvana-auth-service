@@ -50,7 +50,7 @@ class LoginServiceTest {
     @EnumSource(value = UserAccount.Status.class, names = {"ACTIVE", "PENDING_REGISTRATION", "WITHDRAWN_PENDING"})
     void logsInAllowedAccountsAndClearsFailures(UserAccount.Status status) {
         UserAccount account = account(status, HASH);
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.of(account));
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.of(account));
 
         LoginResult result = service.login(new LoginCommand("  " + EMAIL + " ", PASSWORD));
 
@@ -64,7 +64,7 @@ class LoginServiceTest {
 
     @Test
     void wrongPasswordCountsFailure() {
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.ACTIVE, HASH)));
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.ACTIVE, HASH)));
 
         expect(ErrorCode.INVALID_CREDENTIALS, "WrongPassword1!");
         verify(attempts).recordFailure(AccountType.USER, EMAIL);
@@ -73,7 +73,7 @@ class LoginServiceTest {
 
     @Test
     void unknownEmailIsIndistinguishableAndCounted() {
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.empty());
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.empty());
 
         expect(ErrorCode.INVALID_CREDENTIALS, PASSWORD);
         verify(attempts).recordFailure(AccountType.USER, EMAIL);
@@ -81,17 +81,17 @@ class LoginServiceTest {
 
     @Test
     void socialOnlyAndWithdrawnAccountsCannotUsePassword() {
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.ACTIVE, null)));
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.ACTIVE, null)));
         expect(ErrorCode.INVALID_CREDENTIALS, PASSWORD);
 
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.WITHDRAWN, HASH)));
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.of(account(UserAccount.Status.WITHDRAWN, HASH)));
         expect(ErrorCode.INVALID_CREDENTIALS, PASSWORD);
     }
 
     @Test
     void passwordBeyondBcryptLimitNeverMatches() {
         String longPassword = PASSWORD + "x".repeat(80);
-        when(accounts.findByEmailActive(EMAIL))
+        when(accounts.findByEmailActiveForSession(EMAIL))
                 .thenReturn(Optional.of(account(UserAccount.Status.ACTIVE, ENCODER.encode(longPassword.substring(0, 72)))));
 
         expect(ErrorCode.INVALID_CREDENTIALS, longPassword);
@@ -100,7 +100,7 @@ class LoginServiceTest {
     @ParameterizedTest
     @EnumSource(value = UserAccount.Status.class, names = {"INACTIVE", "SUSPENDED"})
     void blockedAccountIsRevealedOnlyWithCorrectPassword(UserAccount.Status status) {
-        when(accounts.findByEmailActive(EMAIL)).thenReturn(Optional.of(account(status, HASH)));
+        when(accounts.findByEmailActiveForSession(EMAIL)).thenReturn(Optional.of(account(status, HASH)));
 
         expect(ErrorCode.INVALID_CREDENTIALS, "WrongPassword1!");
         expect(ErrorCode.ACCOUNT_SUSPENDED, PASSWORD);
@@ -113,7 +113,7 @@ class LoginServiceTest {
         when(attempts.isLocked(AccountType.USER, EMAIL)).thenReturn(true);
 
         expect(ErrorCode.LOGIN_LOCKED, PASSWORD);
-        verify(accounts, never()).findByEmailActive(anyString());
+        verify(accounts, never()).findByEmailActiveForSession(anyString());
         verify(attempts, never()).recordFailure(any(), anyString());
     }
 

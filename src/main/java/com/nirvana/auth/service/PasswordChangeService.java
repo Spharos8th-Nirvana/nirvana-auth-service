@@ -28,7 +28,7 @@ public class PasswordChangeService {
      */
     @Transactional(timeout = 10)
     public void change(String userUuid, String currentSid, String currentPassword, String newPassword) {
-        UserAccount account = accounts.findByUuid(userUuid)
+        UserAccount account = accounts.findByUuidForUpdate(userUuid)
                 .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         String storedHash = account.passwordHash()
@@ -37,8 +37,9 @@ public class PasswordChangeService {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
 
+        String newHash = passwordEncoder.encode(newPassword);
         long revoked = sessions.revokeOtherSessions(userUuid, currentSid);
-        account.changePasswordHash(passwordEncoder.encode(newPassword));
+        account.changePasswordHash(newHash);
         log.info("Password changed. userUuid={} revokedSessions={}", userUuid, revoked);
     }
 }

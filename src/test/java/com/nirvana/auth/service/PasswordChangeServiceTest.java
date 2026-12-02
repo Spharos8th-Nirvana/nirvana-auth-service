@@ -35,7 +35,7 @@ class PasswordChangeServiceTest {
     void setUp() {
         account = UserAccount.generalBuilder().email("user@example.com").passwordHash(encoder.encode(CURRENT))
                 .phone("01012345678").requiredTermsAgreedAt(LocalDateTime.now()).build();
-        when(accounts.findByUuid(account.getUuid())).thenReturn(Optional.of(account));
+        when(accounts.findByUuidForUpdate(account.getUuid())).thenReturn(Optional.of(account));
     }
 
     @Test
@@ -65,7 +65,7 @@ class PasswordChangeServiceTest {
 
     @Test
     void rejectsMissingOrWithdrawnAccount() {
-        when(accounts.findByUuid("missing")).thenReturn(Optional.empty());
+        when(accounts.findByUuidForUpdate("missing")).thenReturn(Optional.empty());
         assertError(() -> service.change("missing", SID, CURRENT, NEXT), ErrorCode.UNAUTHORIZED);
 
         ReflectionTestUtils.setField(account, "status", UserAccount.Status.WITHDRAWN);

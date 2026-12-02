@@ -24,4 +24,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     @Query("update UserAccount a set a.status = :next where a.uuid = :uuid and a.status = :current")
     int updateStatus(@Param("uuid") String uuid, @Param("current") UserAccount.Status current,
                      @Param("next") UserAccount.Status next);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select a from UserAccount a where a.emailActive = :email")
+    Optional<UserAccount> findByEmailActiveForSession(@Param("email") String email);
 }
