@@ -5,8 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nirvana.auth.service.AdminLoginService;
 import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
+import com.nirvana.auth.service.OperatorLoginService;
 import com.nirvana.auth.service.PasswordChangeService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
@@ -62,6 +64,12 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected LoginService login;
+
+    @MockitoBean
+    protected OperatorLoginService operatorLogin;
+
+    @MockitoBean
+    protected AdminLoginService adminLogin;
 
     @MockitoBean
     protected SessionService sessions;

@@ -93,6 +93,24 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 같은 이메일로 5회 연속 실패하면 5분 동안 `429 LOGIN_LOCKED`를 반환합니다. 없는 이메일도 똑같이 셉니다. 마지막 실패 후 5분 동안 실패가 없거나 로그인에 성공하면 횟수가 초기화됩니다. 운영자·관리자 로그인과는 따로 셉니다.
 - 로그인할 때마다 브라우저 세션(`sid`)이 새로 생기고 Redis에 저장됩니다. Refresh Token은 14일, 최초 로그인부터 최대 30일까지 재발급할 수 있습니다.
 
+## 운영자 로그인
+
+`POST /api/v1/auth/operators/login`에 `{"email", "password"}`를 보내면 일반 회원 로그인과 같은 형식으로 `200`을 반환하고 `accountType`은 `OPERATOR`입니다. `operatorAccounts`에서 이메일로 계정을 찾습니다.
+
+- `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`, 수동 심사 중인 `PENDING_APPROVAL` 계정은 `403 ACCOUNT_PENDING_APPROVAL`입니다.
+- 이메일이 없거나 비밀번호가 틀리면 상태와 관계없이 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원 로그인과 같고, 횟수는 따로 셉니다.
+- 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
+- 운영자 계정을 만드는 API는 아직 없습니다. 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 행을 직접 넣습니다.
+
+## 관리자 로그인
+
+`POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.
+
+- `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`입니다.
+- 이메일이 없거나, 삭제됐거나, 비밀번호가 틀리면 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원·운영자 로그인과 따로 셉니다.
+- `role`(`ADMIN`·`SUPER_ADMIN`)은 토큰에 넣지 않습니다. 지금은 두 역할의 권한 차이가 없습니다.
+- 관리자 계정은 배포 때 SQL로 넣으며 생성 API는 없습니다.
+
 ## 토큰 재발급·로그아웃
 
 | 요청 | JSON 본문 | 응답 |

@@ -42,7 +42,7 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LoginService(accounts, attempts, sessions, ENCODER);
+        service = new LoginService(accounts, new PasswordAuthenticator(attempts, ENCODER), sessions);
         when(sessions.start(anyString(), any())).thenReturn(TOKENS);
     }
 
