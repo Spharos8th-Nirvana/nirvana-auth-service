@@ -30,7 +30,8 @@ public class EmailSignupController implements EmailSignupApi {
     public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
         UserAccount.Gender gender = request.gender() == null ? null : UserAccount.Gender.valueOf(request.gender().name());
         var command = new SignupCommand(request.email(), request.password(), request.phone(), gender,
-                request.name(), request.countryCode(), request.verificationToken());
+                request.name(), request.countryCode(), request.emailMarketingAgree(), request.smsMarketingAgree(),
+                request.verificationToken());
         SignupResult result = signupService.signup(command);
         return ApiResponse.ok(SignupResponse.from(result));
     }

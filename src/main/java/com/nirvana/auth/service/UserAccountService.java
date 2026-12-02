@@ -1,5 +1,6 @@
 package com.nirvana.auth.service;
 
+import com.nirvana.auth.domain.MarketingConsent;
 import com.nirvana.auth.domain.OutboxEvent;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.account.AccountDetails;
@@ -8,6 +9,7 @@ import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
+import com.nirvana.auth.repository.MarketingConsentRepository;
 import com.nirvana.auth.repository.OutboxEventRepository;
 import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
@@ -29,6 +31,7 @@ public class UserAccountService {
     private static final String PROFILE_CREATED = "ProfileCreated";
 
     private final UserAccountRepository accounts;
+    private final MarketingConsentRepository marketingConsents;
     private final OutboxEventRepository outbox;
     private final ProcessedEventRepository processedEvents;
     private final ObjectMapper json;
@@ -45,6 +48,8 @@ public class UserAccountService {
                 .requiredTermsAgreedAt(now)
                 .build();
         accounts.save(account);
+        marketingConsents.save(MarketingConsent.atSignup(account, command.emailMarketingAgree(),
+                command.smsMarketingAgree(), now));
 
         String countryCode = command.countryCode() == null ? null : command.countryCode().toUpperCase(Locale.ROOT);
         var event = new ProfileCreationRequested(UUID.randomUUID().toString(), ProfileCreationRequested.TYPE,
