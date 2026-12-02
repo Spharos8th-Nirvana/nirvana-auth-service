@@ -7,6 +7,7 @@ import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
 import com.nirvana.auth.repository.OutboxEventRepository;
+import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -23,8 +24,11 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserAccountService {
+    private static final String PROFILE_CREATED = "ProfileCreated";
+
     private final UserAccountRepository accounts;
     private final OutboxEventRepository outbox;
+    private final ProcessedEventRepository processedEvents;
     private final ObjectMapper json;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -52,8 +56,16 @@ public class UserAccountService {
                 .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone()));
     }
 
+    /**
+     * Member의 ProfileCreated를 반영한다. eventId를 processedEvents에 같은 트랜잭션으로 기록해 한 번만 반영하고,
+     * eventId가 없는 이전 형식은 기록 없이 반영한다. 상태 전환은 PENDING_REGISTRATION일 때만 일어난다 (AUTH-19 ④).
+     */
     @Transactional
-    public void activateRegistration(UUID userUuid) {
+    public void activateRegistration(UUID eventId, UUID userUuid) {
+        if (eventId != null && processedEvents.markProcessed(eventId.toString(), PROFILE_CREATED,
+                LocalDateTime.now(ZoneOffset.UTC)) == 0) {
+            return;
+        }
         accounts.updateStatus(userUuid.toString(), UserAccount.Status.PENDING_REGISTRATION, UserAccount.Status.ACTIVE);
     }
 

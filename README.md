@@ -43,7 +43,7 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 인증번호는 발송 후 5분 동안 유효합니다. 가입 토큰은 인증번호 확인에 성공한 시점부터 30분 동안 유효합니다. 로컬 테스트에서는 발송 후 1분이 지나야 재발송할 수 있고, 코드 확인에 5회 실패하면 새 코드를 받아야 합니다. 인증 상태는 Redis에 저장합니다. Redis에 접근할 수 없으면 가입 인증은 `503 SERVICE_UNAVAILABLE`로 응답합니다. 로컬 Auth는 Gmail SMTP를 사용해 테스트 메일을 실제 주소로 보냅니다. 필수 약관에 동의한 뒤 발송·검증을 진행합니다. `POST /api/v1/auth/signup`에는 이메일, 인증 증빙(`verificationToken`), 나머지 가입 정보 및 필수 약관 동의 여부를 전달합니다. 가입 시 이메일 중복을 다시 확인합니다. 배포용 Notification 발송은 후속 단계입니다.
 
-가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다.
+가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다. 이벤트의 `eventId`는 같은 트랜잭션에서 `processedEvents`에 기록해, 같은 이벤트가 다시 와도 한 번만 반영합니다. `eventId`가 없는 이전 형식 이벤트는 기록 없이 반영하며, 전환은 `PENDING_REGISTRATION`일 때만 일어납니다.
 
 ### 가입 후 프로필 생성 이벤트
 
