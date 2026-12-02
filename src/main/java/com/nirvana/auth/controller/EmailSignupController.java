@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupRequest;
@@ -27,7 +28,8 @@ public class EmailSignupController implements EmailSignupApi {
     @PostMapping(path = "/api/v1/auth/signup", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
-        var command = new SignupCommand(request.email(), request.password(), request.phone(),
+        UserAccount.Gender gender = request.gender() == null ? null : UserAccount.Gender.valueOf(request.gender().name());
+        var command = new SignupCommand(request.email(), request.password(), request.phone(), gender,
                 request.name(), request.countryCode(), request.verificationToken());
         SignupResult result = signupService.signup(command);
         return ApiResponse.ok(SignupResponse.from(result));

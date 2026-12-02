@@ -44,6 +44,10 @@ public class UserAccount {
 
     @Getter
     @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    @Getter
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SignupType signupType;
 
@@ -64,6 +68,7 @@ public class UserAccount {
             String email,
             String passwordHash,
             String phone,
+            Gender gender,
             LocalDateTime requiredTermsAgreedAt
     ) {
         UserAccount account = new UserAccount();
@@ -71,6 +76,7 @@ public class UserAccount {
         account.email = Objects.requireNonNull(email, "email");
         account.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
         account.phone = Objects.requireNonNull(phone, "phone");
+        account.gender = gender;
         account.requiredTermsAgreedAt =
                 Objects.requireNonNull(requiredTermsAgreedAt, "requiredTermsAgreedAt");
         account.signupType = SignupType.GENERAL;
@@ -81,6 +87,11 @@ public class UserAccount {
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);
+    }
+
+    /** 선택 입력. 입력하지 않으면 NULL로 저장한다 (AUTH-03). */
+    public enum Gender {
+        MALE, FEMALE
     }
 
     public enum SignupType {

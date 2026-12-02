@@ -27,18 +27,31 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void documentsMyAccount() throws Exception {
-        when(accounts.getMyAccount(USER)).thenReturn(new AccountDetails(USER, "member@example.com", "01012345678",
-                UserAccount.SignupType.GENERAL, UserAccount.Status.ACTIVE, Instant.parse("2026-11-30T01:02:03Z")));
+        when(accounts.getMyAccount(USER)).thenReturn(account(UserAccount.Gender.FEMALE));
 
         request(TestInternalTokens.SECRET, USER, "USER").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userUuid").value(USER))
                 .andExpect(jsonPath("$.data.email").value("member@example.com"))
                 .andExpect(jsonPath("$.data.phone").value("01012345678"))
-                .andExpect(jsonPath("$.data.gender").doesNotExist())
+                .andExpect(jsonPath("$.data.gender").value("FEMALE"))
                 .andExpect(jsonPath("$.data.signupType").value("GENERAL"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.requiredTermsAgreedAt").value("2026-11-30T01:02:03Z"))
                 .andDo(document("auth/me/succeeded"));
+    }
+
+    @Test
+    void returnsNullGenderWhenNotSelected() throws Exception {
+        when(accounts.getMyAccount(USER)).thenReturn(account(null));
+
+        request(TestInternalTokens.SECRET, USER, "USER").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.hasKey("gender")))
+                .andExpect(jsonPath("$.data.gender").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    private static AccountDetails account(UserAccount.Gender gender) {
+        return new AccountDetails(USER, "member@example.com", "01012345678", gender,
+                UserAccount.SignupType.GENERAL, UserAccount.Status.ACTIVE, Instant.parse("2026-11-30T01:02:03Z"));
     }
 
     @Test

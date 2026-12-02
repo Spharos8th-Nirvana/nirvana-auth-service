@@ -41,6 +41,7 @@ public class UserAccountService {
                 .email(command.email())
                 .passwordHash(passwordEncoder.encode(command.password()))
                 .phone(command.phone())
+                .gender(command.gender())
                 .requiredTermsAgreedAt(now)
                 .build();
         accounts.save(account);
@@ -55,7 +56,7 @@ public class UserAccountService {
 
     public Optional<AccountDetails> findAccount(String uuid) {
         return accounts.findByUuid(uuid)
-                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(),
+                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(), account.getGender(),
                         account.getSignupType(), account.getStatus(),
                         account.getRequiredTermsAgreedAt().toInstant(ZoneOffset.UTC)));
     }
