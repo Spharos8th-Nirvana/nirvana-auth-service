@@ -30,7 +30,7 @@ class UserAccountServiceTest {
     private final MarketingConsentRepository marketingConsents = mock(MarketingConsentRepository.class);
     private final OutboxEventRepository outbox = mock(OutboxEventRepository.class);
     private final UserAccountService service = new UserAccountService(accounts,
-            new MarketingConsentService(marketingConsents, outbox, json), outbox,
+            new MarketingConsentService(marketingConsents, accounts, outbox, json), outbox,
             mock(ProcessedEventRepository.class), json, new BCryptPasswordEncoder(4));
 
     @BeforeEach
