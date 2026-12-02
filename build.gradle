@@ -91,7 +91,12 @@ def restDocs = tasks.register('restDocs') {
             'me/succeeded': '내 계정 조회 · 200',
             'me/invalid-internal-token': '내 계정 조회 · 401 INVALID_INTERNAL_TOKEN',
             'me/unauthorized': '내 계정 조회 · 401 UNAUTHORIZED',
-            'me/forbidden': '내 계정 조회 · 403 FORBIDDEN'
+            'me/forbidden': '내 계정 조회 · 403 FORBIDDEN',
+            'me/password/no-content': '비밀번호 변경 · 204',
+            'me/password/validation-failed': '비밀번호 변경 · 400 VALIDATION_FAILED',
+            'me/password/password-mismatch': '비밀번호 변경 · 400 PASSWORD_MISMATCH',
+            'me/password/unauthorized': '비밀번호 변경 · 401 UNAUTHORIZED',
+            'me/password/forbidden': '비밀번호 변경 · 403 FORBIDDEN'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")

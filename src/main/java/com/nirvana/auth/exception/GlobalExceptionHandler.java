@@ -15,6 +15,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.nirvana.auth.dto.ApiResponse;
+import com.nirvana.auth.dto.account.ChangePasswordRequest;
 import com.nirvana.auth.dto.signup.SignupRequest;
 
 import lombok.extern.slf4j.Slf4j;
@@ -36,10 +37,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        boolean signup = exception.getBindingResult().getTarget() instanceof SignupRequest;
+        Object target = exception.getBindingResult().getTarget();
         var details = exception.getBindingResult().getFieldErrors().stream()
-                .map(error -> new ApiResponse.FieldViolation(
-                        signup ? signupInputField(error.getField()) : error.getField(),
+                .map(error -> new ApiResponse.FieldViolation(inputField(target, error.getField()),
                         error.getDefaultMessage()))
                 .toList();
         var errorCode = ErrorCode.VALIDATION_FAILED;
@@ -94,6 +94,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
             case 503 -> ErrorCode.SERVICE_UNAVAILABLE;
             default -> status.is4xxClientError() ? ErrorCode.INVALID_REQUEST : ErrorCode.INTERNAL_SERVER_ERROR;
+        };
+    }
+
+    /** @AssertTrue 메서드 검증의 필드 이름(예: newPasswordLengthValid)을 요청 JSON 필드 이름으로 바꾼다. */
+    private static String inputField(Object target, String field) {
+        if (target instanceof SignupRequest) {
+            return signupInputField(field);
+        }
+        if (target instanceof ChangePasswordRequest) {
+            return changePasswordInputField(field);
+        }
+        return field;
+    }
+
+    private static String changePasswordInputField(String field) {
+        return switch (field) {
+            case "newPasswordLengthValid", "newPasswordCompositionValid", "newPasswordWithinBcryptLimit" ->
+                    "newPassword";
+            case "newPasswordConfirmed" -> "newPasswordConfirmation";
+            default -> field;
         };
     }
 

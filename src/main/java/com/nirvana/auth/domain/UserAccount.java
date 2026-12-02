@@ -84,6 +84,11 @@ public class UserAccount {
         return account;
     }
 
+    /** 새 비밀번호 해시로 바꾼다. 현재 비밀번호 확인과 정책 검증은 호출한 쪽이 한다. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
+
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);

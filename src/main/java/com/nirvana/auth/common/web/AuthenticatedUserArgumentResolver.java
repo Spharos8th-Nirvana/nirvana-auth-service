@@ -28,6 +28,8 @@ public class AuthenticatedUserArgumentResolver implements HandlerMethodArgumentR
     public static final String INTERNAL_TOKEN = "X-Internal-Token";
     public static final String USER_ID = "X-User-Id";
     public static final String ACCOUNT_TYPE = "X-Account-Type";
+    /** JWT sid. 현재 브라우저 세션이 필요한 API(비밀번호 변경)만 쓰므로 없어도 인증은 통과시킨다. */
+    public static final String SESSION_ID = "X-Session-Id";
 
     private final InternalTokenVerifier verifier;
 
@@ -48,7 +50,8 @@ public class AuthenticatedUserArgumentResolver implements HandlerMethodArgumentR
         if (!AccountType.USER.name().equals(accountType)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
-        return new AuthenticatedUser(userId);
+        String sessionId = request.getHeader(SESSION_ID);
+        return new AuthenticatedUser(userId, isUuid(sessionId) ? sessionId : null);
     }
 
     private static boolean isUuid(String value) {

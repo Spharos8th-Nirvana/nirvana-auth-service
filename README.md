@@ -116,6 +116,17 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 
 `GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. `gender`는 `MALE`·`FEMALE`이고, 가입할 때 선택하지 않았으면 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
 
+### 비밀번호 변경
+
+`PUT /api/v1/auth/me/password`에 `{"currentPassword", "newPassword", "newPasswordConfirmation"}`을 보내면 `204`입니다.
+
+- 새 비밀번호는 가입과 같은 정책(AUTH-15)을 따릅니다. 위반하거나 확인값이 다르면 `400 VALIDATION_FAILED`이고 `field`는 `newPassword`·`newPasswordConfirmation`입니다.
+- 현재 비밀번호가 틀리면 `400 PASSWORD_MISMATCH`(재발급을 일으키지 않도록 401이 아님), 소셜 전용 계정이면 `403 FORBIDDEN`입니다.
+- 요청한 브라우저의 세션은 유지하고 같은 계정의 다른 세션은 모두 끊습니다. 끊긴 세션은 Refresh Token을 지우고 `auth:revoked-sid:{sid}`를 남은 Access 수명만큼 등록해, 기존 Access로 접근하거나 재발급할 수 없습니다.
+- 현재 세션은 Gateway가 Access Token의 `sid`로 붙이는 `X-Session-Id` 헤더로 알아냅니다. 헤더가 없거나 이 계정의 살아 있는 세션이 아니면 `401 UNAUTHORIZED`입니다.
+- 계정별 세션 목록은 Redis `auth:account-sessions:{accountUuid}` 집합에 로그인할 때 넣고, 마지막 로그인부터 세션 최대 수명(30일) 동안 보관합니다. 이 기능 배포 전에 만든 세션은 목록에 없어 끊기지 않습니다.
+- 세션을 먼저 끊고 비밀번호를 저장합니다. Redis 장애로 세션을 끊지 못하면 `503 SERVICE_UNAVAILABLE`이고 비밀번호도 바뀌지 않습니다.
+
 ## API 문서
 
 - 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.
