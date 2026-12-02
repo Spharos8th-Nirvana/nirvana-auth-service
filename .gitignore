@@ -5,3 +5,6 @@ build/
 .env
 .env.*
 !.env.example
+
+# 키 파일(JWT 서명 키, 서버 접속 키 등)은 커밋하지 않는다
+*.pem
