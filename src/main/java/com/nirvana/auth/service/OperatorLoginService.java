@@ -34,7 +34,7 @@ public class OperatorLoginService {
     @Transactional(readOnly = true)
     public LoginResult login(LoginCommand command) {
         OperatorAccount account = authenticator.authenticate(TYPE, command.email(), command.password(),
-                accounts::findByEmail, OperatorAccount::passwordHash);
+                accounts::findByEmail, OperatorAccount::getEmail, OperatorAccount::passwordHash);
         if (BLOCKED.contains(account.getStatus())) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }

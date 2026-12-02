@@ -35,7 +35,7 @@ public class LoginService {
         UserAccount account = authenticator.authenticate(TYPE, command.email(), command.password(),
                 email -> accounts.findByEmailActive(email)
                         .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN),
-                UserAccount::passwordHash);
+                UserAccount::getEmail, UserAccount::passwordHash);
         if (BLOCKED.contains(account.getStatus())) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }

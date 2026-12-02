@@ -30,7 +30,7 @@ public class AdminLoginService {
     @Transactional(readOnly = true)
     public LoginResult login(LoginCommand command) {
         Admin admin = authenticator.authenticate(TYPE, command.email(), command.password(),
-                admins::findByEmailAndDeletedAtIsNull, Admin::passwordHash);
+                admins::findByEmailAndDeletedAtIsNull, Admin::getEmail, Admin::passwordHash);
         if (admin.getStatus() != Admin.Status.ACTIVE) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
