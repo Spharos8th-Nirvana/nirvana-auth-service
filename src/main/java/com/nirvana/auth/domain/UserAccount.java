@@ -89,6 +89,12 @@ public class UserAccount {
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
     }
 
+    /** 휴대전화와 성별을 통째로 바꾼다 (AUTH-73, 결정 38). gender가 null이면 미입력으로 저장한다. */
+    public void changeContact(String phone, Gender gender) {
+        this.phone = Objects.requireNonNull(phone, "phone");
+        this.gender = gender;
+    }
+
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);
