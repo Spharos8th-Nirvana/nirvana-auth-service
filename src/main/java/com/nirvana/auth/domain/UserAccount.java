@@ -2,6 +2,7 @@ package com.nirvana.auth.domain;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -45,6 +46,7 @@ public class UserAccount {
     @Enumerated(EnumType.STRING)
     private Gender gender;
 
+    @Getter
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SignupType signupType;
@@ -54,6 +56,7 @@ public class UserAccount {
     @Column(nullable = false)
     private Status status;
 
+    @Getter
     @Column(nullable = false)
     private LocalDateTime requiredTermsAgreedAt;
 
@@ -79,6 +82,11 @@ public class UserAccount {
         account.signupType = SignupType.GENERAL;
         account.status = Status.PENDING_REGISTRATION;
         return account;
+    }
+
+    /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
+    public Optional<String> passwordHash() {
+        return Optional.ofNullable(passwordHash);
     }
 
     /** 선택 입력. 입력하지 않으면 NULL로 저장한다 (AUTH-03). */

@@ -25,10 +25,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     implementation 'org.springframework.security:spring-security-crypto'
+    implementation 'com.nimbusds:nimbus-jose-jwt:10.11'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     runtimeOnly 'com.mysql:mysql-connector-j'
-    implementation 'org.springframework.cloud:spring-cloud-starter-config'
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'  // Eureka에 서비스 등록
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
 
@@ -75,7 +75,23 @@ def restDocs = tasks.register('restDocs') {
             'signup/invalid-token': '회원가입 · 400 INVALID_EMAIL_VERIFICATION_TOKEN',
             'signup/validation-failed': '회원가입 · 400 VALIDATION_FAILED',
             'signup/email-already-used': '회원가입 · 409 EMAIL_ALREADY_USED',
-            'signup/internal-error': '회원가입 · 500 INTERNAL_SERVER_ERROR'
+            'signup/internal-error': '회원가입 · 500 INTERNAL_SERVER_ERROR',
+            'login/succeeded': '일반 회원 로그인 · 200',
+            'login/validation-failed': '일반 회원 로그인 · 400 VALIDATION_FAILED',
+            'login/invalid-credentials': '일반 회원 로그인 · 401 INVALID_CREDENTIALS',
+            'login/account-suspended': '일반 회원 로그인 · 403 ACCOUNT_SUSPENDED',
+            'login/login-locked': '일반 회원 로그인 · 429 LOGIN_LOCKED',
+            'login/service-unavailable': '일반 회원 로그인 · 503 SERVICE_UNAVAILABLE',
+            'token-refresh/succeeded': '토큰 재발급 · 200',
+            'token-refresh/validation-failed': '토큰 재발급 · 400 VALIDATION_FAILED',
+            'token-refresh/unauthorized': '토큰 재발급 · 401 UNAUTHORIZED',
+            'token-refresh/service-unavailable': '토큰 재발급 · 503 SERVICE_UNAVAILABLE',
+            'logout/no-content': '로그아웃 · 204',
+            'logout/service-unavailable': '로그아웃 · 503 SERVICE_UNAVAILABLE',
+            'me/succeeded': '내 계정 조회 · 200',
+            'me/invalid-internal-token': '내 계정 조회 · 401 INVALID_INTERNAL_TOKEN',
+            'me/unauthorized': '내 계정 조회 · 401 UNAUTHORIZED',
+            'me/forbidden': '내 계정 조회 · 403 FORBIDDEN'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")
@@ -85,7 +101,7 @@ def restDocs = tasks.register('restDocs') {
         }
         def output = document.get().asFile
         output.parentFile.mkdirs()
-        output.setText("# Auth 이메일 회원가입 API\n\n" + sections.join('\n\n'), 'UTF-8')
+        output.setText("# Auth API\n\n" + sections.join('\n\n'), 'UTF-8')
     }
 }
 

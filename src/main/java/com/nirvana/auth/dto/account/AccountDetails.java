@@ -1,4 +1,15 @@
 package com.nirvana.auth.dto.account;
 
-public record AccountDetails(String uuid, String email, String phone) {
+import java.time.Instant;
+
+import com.nirvana.auth.domain.UserAccount;
+
+public record AccountDetails(
+        String uuid,
+        String email,
+        String phone,
+        UserAccount.SignupType signupType,
+        UserAccount.Status status,
+        Instant requiredTermsAgreedAt
+) {
 }

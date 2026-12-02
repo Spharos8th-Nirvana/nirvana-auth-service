@@ -34,7 +34,7 @@ class ProfileCreatedListener {
             logInvalidRecord(record);
             return;
         }
-        accounts.activateRegistration(event.userUuid());
+        accounts.activateRegistration(event.eventId(), event.userUuid());
     }
 
     private void logInvalidRecord(ConsumerRecord<String, String> record) {
@@ -42,6 +42,7 @@ class ProfileCreatedListener {
                 record.topic(), record.partition(), record.offset());
     }
 
-    private record ProfileCreated(String eventType, UUID userUuid, UUID requestEventId) {
+    /** eventId는 Member Outbox 발행부터 들어온다. 이전 형식은 null이다. */
+    private record ProfileCreated(UUID eventId, String eventType, UUID userUuid, UUID requestEventId) {
     }
 }

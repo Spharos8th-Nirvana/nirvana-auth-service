@@ -7,16 +7,19 @@ import static org.mockito.Mockito.verify;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.repository.OutboxEventRepository;
+import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import tools.jackson.databind.json.JsonMapper;
 
 class UserAccountServiceTest {
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final OutboxEventRepository outbox = mock(OutboxEventRepository.class);
-    private final UserAccountService service = new UserAccountService(accounts, outbox, JsonMapper.builder().build());
+    private final UserAccountService service = new UserAccountService(accounts, outbox,
+            mock(ProcessedEventRepository.class), JsonMapper.builder().build(), new BCryptPasswordEncoder(4));
 
     @Test
     void storesSelectedGender() {

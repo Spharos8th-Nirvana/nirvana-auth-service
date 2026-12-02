@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long> {
     Optional<UserAccount> findByUuid(String uuid);
 
+    Optional<UserAccount> findByEmailActive(String email);
+
     boolean existsByEmailActive(String email);
 
     @Modifying

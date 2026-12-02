@@ -6,7 +6,10 @@ import com.nirvana.auth.dto.account.AccountDetails;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.OutboxEventRepository;
+import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -14,7 +17,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -23,10 +26,13 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserAccountService {
+    private static final String PROFILE_CREATED = "ProfileCreated";
+
     private final UserAccountRepository accounts;
     private final OutboxEventRepository outbox;
+    private final ProcessedEventRepository processedEvents;
     private final ObjectMapper json;
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(timeout = 30)
     public SignupResult register(SignupCommand command) {
@@ -50,11 +56,30 @@ public class UserAccountService {
 
     public Optional<AccountDetails> findAccount(String uuid) {
         return accounts.findByUuid(uuid)
-                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone()));
+                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(),
+                        account.getSignupType(), account.getStatus(),
+                        account.getRequiredTermsAgreedAt().toInstant(ZoneOffset.UTC)));
     }
 
+    /**
+     * 로그인한 회원 본인의 계정 (AUTH-71). 계정이 없거나 탈퇴 완료(WITHDRAWN)면 401 UNAUTHORIZED.
+     */
+    public AccountDetails getMyAccount(String uuid) {
+        return findAccount(uuid)
+                .filter(account -> account.status() != UserAccount.Status.WITHDRAWN)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * Member의 ProfileCreated를 반영한다. eventId를 processedEvents에 같은 트랜잭션으로 기록해 한 번만 반영하고,
+     * eventId가 없는 이전 형식은 기록 없이 반영한다. 상태 전환은 PENDING_REGISTRATION일 때만 일어난다 (AUTH-19 ④).
+     */
     @Transactional
-    public void activateRegistration(UUID userUuid) {
+    public void activateRegistration(UUID eventId, UUID userUuid) {
+        if (eventId != null && processedEvents.markProcessed(eventId.toString(), PROFILE_CREATED,
+                LocalDateTime.now(ZoneOffset.UTC)) == 0) {
+            return;
+        }
         accounts.updateStatus(userUuid.toString(), UserAccount.Status.PENDING_REGISTRATION, UserAccount.Status.ACTIVE);
     }
 
