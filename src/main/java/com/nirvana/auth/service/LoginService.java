@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -30,10 +31,11 @@ public class LoginService {
     private final PasswordAuthenticator authenticator;
     private final SessionService sessions;
 
-    @Transactional(readOnly = true)
+    // Keep the account locked through session creation, so a password change cannot miss this session.
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 10)
     public LoginResult login(LoginCommand command) {
         UserAccount account = authenticator.authenticate(TYPE, command.email(), command.password(),
-                email -> accounts.findByEmailActive(email)
+                email -> accounts.findByEmailActiveForSession(email)
                         .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN),
                 UserAccount::passwordHash);
         if (BLOCKED.contains(account.getStatus())) {
