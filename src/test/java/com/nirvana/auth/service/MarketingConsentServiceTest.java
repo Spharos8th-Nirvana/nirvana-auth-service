@@ -3,6 +3,7 @@ package com.nirvana.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -42,6 +43,7 @@ class MarketingConsentServiceTest {
         account = UserAccount.generalBuilder().email("user@example.com").passwordHash("hash")
                 .phone("01012345678").requiredTermsAgreedAt(SIGNUP).build();
         when(accounts.findByUuid(account.getUuid())).thenReturn(Optional.of(account));
+        when(accounts.findByUuidForUpdate(account.getUuid())).thenReturn(Optional.of(account));
         // JPA처럼 새 행 저장(insert)은 version 0을 두고, 기존 행 저장(update)은 version을 올린다.
         when(consents.saveAndFlush(any())).thenAnswer(invocation -> {
             MarketingConsent consent = invocation.getArgument(0);
@@ -128,6 +130,10 @@ class MarketingConsentServiceTest {
         when(consents.findByUserUuidForUpdate(account.getUuid())).thenReturn(Optional.empty());
 
         MarketingConsentResponse response = service.change(account.getUuid(), null, true);
+
+        var order = inOrder(accounts, consents);
+        order.verify(accounts).findByUuidForUpdate(account.getUuid());
+        order.verify(consents).findByUserUuidForUpdate(account.getUuid());
 
         assertThat(response.emailAllowed()).isFalse();
         assertThat(response.smsAllowed()).isTrue();
