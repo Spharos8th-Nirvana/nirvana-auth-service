@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.nirvana.auth.domain.UserAccount;
-import com.nirvana.auth.repository.MarketingConsentRepository;
 import com.nirvana.auth.repository.OutboxEventRepository;
 import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
@@ -23,7 +22,7 @@ class UserAccountActivationTest {
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final ProcessedEventRepository processedEvents = mock(ProcessedEventRepository.class);
     private final UserAccountService service = new UserAccountService(accounts,
-            mock(MarketingConsentRepository.class), mock(OutboxEventRepository.class),
+            mock(MarketingConsentService.class), mock(OutboxEventRepository.class),
             processedEvents, JsonMapper.builder().build(), mock(PasswordEncoder.class));
     private final UUID eventId = UUID.randomUUID();
     private final UUID userUuid = UUID.randomUUID();

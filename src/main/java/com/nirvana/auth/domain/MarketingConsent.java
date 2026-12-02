@@ -63,4 +63,26 @@ public class MarketingConsent {
         consent.smsConsentedAt = smsAllowed ? agreedAt : null;
         return consent;
     }
+
+    /**
+     * 보낸 항목만 바꾼다 (AUTH-92). null인 항목은 그대로 두고, 거부에서 동의로 바뀐 항목만 동의 시각을 갱신한다.
+     * 동의를 철회해도 마지막 동의 시각은 남긴다.
+     *
+     * @return 동의 값이 하나라도 바뀌었으면 true
+     */
+    public boolean change(Boolean emailAllowed, Boolean smsAllowed, LocalDateTime now) {
+        Objects.requireNonNull(now, "now");
+        boolean changed = false;
+        if (emailAllowed != null && emailAllowed != this.emailAllowed) {
+            this.emailAllowed = emailAllowed;
+            this.emailConsentedAt = emailAllowed ? now : emailConsentedAt;
+            changed = true;
+        }
+        if (smsAllowed != null && smsAllowed != this.smsAllowed) {
+            this.smsAllowed = smsAllowed;
+            this.smsConsentedAt = smsAllowed ? now : smsConsentedAt;
+            changed = true;
+        }
+        return changed;
+    }
 }
