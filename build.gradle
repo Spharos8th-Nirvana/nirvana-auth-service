@@ -112,7 +112,15 @@ def restDocs = tasks.register('restDocs') {
             'me/password/validation-failed': '비밀번호 변경 · 400 VALIDATION_FAILED',
             'me/password/password-mismatch': '비밀번호 변경 · 400 PASSWORD_MISMATCH',
             'me/password/unauthorized': '비밀번호 변경 · 401 UNAUTHORIZED',
-            'me/password/forbidden': '비밀번호 변경 · 403 FORBIDDEN'
+            'me/password/forbidden': '비밀번호 변경 · 403 FORBIDDEN',
+            'password-reset/send/accepted': '비밀번호 재설정 인증번호 발송 · 204',
+            'password-reset/send/resend-too-soon': '비밀번호 재설정 인증번호 발송 · 429 EMAIL_RESEND_TOO_SOON',
+            'password-reset/verify/verified': '비밀번호 재설정 인증번호 확인 · 200',
+            'password-reset/verify/invalid-code': '비밀번호 재설정 인증번호 확인 · 400 INVALID_EMAIL_VERIFICATION_CODE',
+            'password-reset/reset/no-content': '비밀번호 재설정 · 204',
+            'password-reset/reset/validation-failed': '비밀번호 재설정 · 400 VALIDATION_FAILED',
+            'password-reset/reset/invalid-token': '비밀번호 재설정 · 400 INVALID_EMAIL_VERIFICATION_TOKEN',
+            'password-reset/reset/service-unavailable': '비밀번호 재설정 · 503 SERVICE_UNAVAILABLE'
         ]
         def sections = scenarios.collect { scenario, heading ->
             def directory = snippetsDir.get().dir("auth/$scenario")

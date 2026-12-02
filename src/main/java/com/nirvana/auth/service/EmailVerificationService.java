@@ -58,6 +58,23 @@ public abstract class EmailVerificationService {
         }
     }
 
+    /**
+     * 메일을 보내지 않고 발송한 것과 같은 Redis 상태를 남긴다. 아무도 모르는 인증번호를 저장하고 재발송 제한을 건다.
+     * 계정 존재 여부를 응답·재발송 제한으로 드러내지 않아야 하는 목적(비밀번호 재설정)에서 쓴다.
+     */
+    public void recordSendWithoutMail(String email) {
+        UUID owner = UUID.randomUUID();
+        if (!verification.reserveSend(purpose, email, owner)) {
+            throw new BusinessException(ErrorCode.EMAIL_RESEND_TOO_SOON);
+        }
+        try {
+            verification.saveCode(purpose, email, owner, newCode());
+        } catch (BusinessException exception) {
+            finish(email, owner, false);
+            throw exception;
+        }
+    }
+
     public UUID verifyCode(String email, String code) {
         UUID token = UUID.randomUUID();
         if (!verification.verifyCode(purpose, email, code, token)) {

@@ -163,6 +163,23 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 - 계정별 세션 목록은 Redis `auth:account-sessions:{accountUuid}` 집합에 로그인할 때 넣고, 마지막 로그인부터 세션 최대 수명(30일) 동안 보관합니다. 이 기능 배포 전에 만든 세션은 목록에 없어 끊기지 않습니다.
 - 세션을 먼저 끊고 비밀번호를 저장합니다. Redis 장애로 세션을 끊지 못하면 `503 SERVICE_UNAVAILABLE`이고 비밀번호도 바뀌지 않습니다.
 
+## 비밀번호 재설정
+
+로그인하지 않은 일반 회원이 가입 이메일 인증으로 비밀번호를 바꿉니다. 로그인 이메일 찾기는 제공하지 않습니다(고객 문의 안내). 세 API 모두 Gateway 공개 경로입니다.
+
+| 요청 | JSON 본문 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/password-reset/email-verification/send` | `{"email"}` | `204` |
+| `POST /api/v1/auth/password-reset/email-verification/verify` | `{"email", "code"}` | `200`, `data.resetToken` |
+| `POST /api/v1/auth/password/reset` | `{"email", "resetToken", "newPassword", "newPasswordConfirmation"}` | `204` |
+
+- 계정이 있는지 알리지 않도록 발송은 항상 같은 `204`입니다. 비밀번호가 있고 탈퇴 완료(`WITHDRAWN`)가 아닌 계정에만 메일을 보내고, 계정이 없거나 소셜 전용·탈퇴 완료면 메일 없이 같은 Redis 상태만 남깁니다. 그래서 1분 재발송 제한(`429 EMAIL_RESEND_TOO_SOON`)도 계정 유무와 관계없이 똑같습니다. 메일 발송 실패는 `503 EMAIL_DELIVERY_FAILED`입니다.
+- 정지(`SUSPENDED`)·비활성 계정도 재설정할 수 있지만 로그인 제한(`403 ACCOUNT_SUSPENDED`)은 그대로입니다.
+- 인증번호는 5분 유효하고 5회 틀리면 무효(`400 INVALID_EMAIL_VERIFICATION_CODE`)입니다. `resetToken`은 30분·1회용입니다. Redis 키는 `auth:password-reset:{…}`로 가입 인증(`auth:signup:{…}`)과 나눠, 가입 인증 토큰으로 재설정하거나 그 반대로 쓸 수 없습니다.
+- 새 비밀번호는 가입과 같은 정책(AUTH-15)을 따르며 위반하거나 확인값이 다르면 `400 VALIDATION_FAILED`입니다. `resetToken`이 만료·사용됨·이메일 불일치면 `400 INVALID_EMAIL_VERIFICATION_TOKEN`입니다.
+- 성공하면 그 계정의 세션을 모두 끊습니다. 정리 방식은 비밀번호 변경과 같고, 계정별 세션 목록이 생기기 전에 만든 세션은 끊지 못합니다. 세션을 먼저 끊고 비밀번호를 저장하므로 Redis 장애면 `503 SERVICE_UNAVAILABLE`이고 비밀번호는 바뀌지 않으며 `resetToken`은 다시 쓸 수 있습니다.
+- 성공하면 일반 회원 로그인의 실패 횟수와 5분 잠금도 지웁니다.
+
 ## API 문서
 
 - 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.

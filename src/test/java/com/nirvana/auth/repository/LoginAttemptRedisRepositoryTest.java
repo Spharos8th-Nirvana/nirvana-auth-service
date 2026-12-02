@@ -58,6 +58,20 @@ class LoginAttemptRedisRepositoryTest {
     }
 
     @Test
+    void unlockRemovesLockAndFailureCount() {
+        for (int i = 0; i < 5; i++) {
+            attempts.recordFailure(AccountType.USER, email);
+        }
+        attempts.recordFailure(AccountType.OPERATOR, email);
+
+        attempts.unlock(AccountType.USER, email);
+
+        assertThat(attempts.isLocked(AccountType.USER, email)).isFalse();
+        assertThat(redis.hasKey(LoginAttemptRedisRepository.failureKey(AccountType.USER, email))).isFalse();
+        assertThat(redis.hasKey(LoginAttemptRedisRepository.failureKey(AccountType.OPERATOR, email))).isTrue();
+    }
+
+    @Test
     void successClearsFailureCount() {
         for (int i = 0; i < 4; i++) {
             attempts.recordFailure(AccountType.USER, email);
