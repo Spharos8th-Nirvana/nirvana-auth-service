@@ -206,6 +206,30 @@ class SessionServiceTest {
         expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, sidOf(current)));
     }
 
+    @Test
+    void revokesAllSessionsOfTheAccount() {
+        TokenPair first = start();
+        TokenPair second = start();
+        TokenPair otherAccount = start(OTHER_ACCOUNT);
+        clock.advance(Duration.ofMinutes(5));
+
+        assertThat(sessions.revokeAllSessions(ACCOUNT_UUID)).isEqualTo(2);
+
+        for (TokenPair revoked : List.of(first, second)) {
+            String sid = sidOf(revoked);
+            assertThat(redis.hasKey("auth:session:" + sid)).isFalse();
+            assertThat(redis.getExpire("auth:revoked-sid:" + sid, TimeUnit.SECONDS)).isBetween(1L, 600L);
+            expectUnauthorized(() -> sessions.refresh(revoked.refreshToken()));
+        }
+        assertThat(redis.hasKey("auth:account-sessions:" + ACCOUNT_UUID)).isFalse();
+        assertThat(sessions.refresh(otherAccount.refreshToken())).isNotNull();
+    }
+
+    @Test
+    void revokingAllWithoutSessionsRevokesNothing() {
+        assertThat(sessions.revokeAllSessions(ACCOUNT_UUID)).isZero();
+    }
+
     private TokenPair start() {
         return start(ACCOUNT_UUID);
     }
