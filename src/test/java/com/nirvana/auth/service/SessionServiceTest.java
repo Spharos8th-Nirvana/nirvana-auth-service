@@ -34,6 +34,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 class SessionServiceTest {
 
     private static final String ACCOUNT_UUID = "74497355-d7cb-494f-8220-e9eb186c1e8c";
+    private static final String OTHER_ACCOUNT = "0b8f6a3e-6c2d-4f1e-9a57-3d2c1b0a9f8e";
     private static final Duration ACCESS_TTL = Duration.ofMinutes(15);
 
     private final MutableClock clock = new MutableClock(Instant.now());
@@ -59,6 +60,7 @@ class SessionServiceTest {
             for (String sid : sids) {
                 redis.delete(List.of("auth:session:" + sid, "auth:revoked-sid:" + sid));
             }
+            redis.delete(List.of("auth:account-sessions:" + ACCOUNT_UUID, "auth:account-sessions:" + OTHER_ACCOUNT));
         } finally {
             connection.destroy();
         }
@@ -146,8 +148,70 @@ class SessionServiceTest {
         assertThat(sessions.refresh(browserB.refreshToken())).isNotNull();
     }
 
+    @Test
+    void indexesSessionsByAccountForMaxLifetime() {
+        TokenPair browserA = start();
+        TokenPair browserB = start();
+
+        assertThat(redis.opsForSet().members("auth:account-sessions:" + ACCOUNT_UUID))
+                .containsExactlyInAnyOrder(sidOf(browserA), sidOf(browserB));
+        assertThat(redis.getExpire("auth:account-sessions:" + ACCOUNT_UUID, TimeUnit.DAYS)).isEqualTo(29L);
+    }
+
+    @Test
+    void revokesOtherSessionsAndKeepsTheRequestingOne() {
+        TokenPair current = start();
+        TokenPair otherBrowser = start();
+        TokenPair rotatedAway = start();
+        TokenPair rotated = sessions.refresh(rotatedAway.refreshToken());
+        TokenPair otherAccount = start(OTHER_ACCOUNT);
+        clock.advance(Duration.ofMinutes(5));
+
+        assertThat(sessions.revokeOtherSessions(ACCOUNT_UUID, sidOf(current))).isEqualTo(2);
+
+        for (TokenPair revoked : List.of(otherBrowser, rotated)) {
+            String sid = sidOf(revoked);
+            assertThat(redis.hasKey("auth:session:" + sid)).isFalse();
+            assertThat(redis.getExpire("auth:revoked-sid:" + sid, TimeUnit.SECONDS)).isBetween(1L, 600L);
+            expectUnauthorized(() -> sessions.refresh(revoked.refreshToken()));
+        }
+        expectUnauthorized(() -> sessions.refresh(rotatedAway.refreshToken()));
+        assertThat(redis.opsForSet().members("auth:account-sessions:" + ACCOUNT_UUID))
+                .containsExactly(sidOf(current));
+        assertThat(redis.hasKey("auth:revoked-sid:" + sidOf(current))).isFalse();
+        assertThat(sessions.refresh(current.refreshToken())).isNotNull();
+        assertThat(sessions.refresh(otherAccount.refreshToken())).isNotNull();
+    }
+
+    @Test
+    void revokingOthersWithOnlyTheCurrentSessionRevokesNothing() {
+        TokenPair current = start();
+
+        assertThat(sessions.revokeOtherSessions(ACCOUNT_UUID, sidOf(current))).isZero();
+        assertThat(sessions.refresh(current.refreshToken())).isNotNull();
+    }
+
+    @Test
+    void rejectsMissingEndedOrForeignKeepSid() {
+        TokenPair current = start();
+        TokenPair foreign = start(OTHER_ACCOUNT);
+
+        expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, null));
+        expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, " "));
+        expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, UUID.randomUUID().toString()));
+        expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, sidOf(foreign)));
+        assertThat(sessions.refresh(current.refreshToken())).isNotNull();
+
+        sessions.logout(current.refreshToken());
+        expectUnauthorized(() -> sessions.revokeOtherSessions(ACCOUNT_UUID, sidOf(current)));
+    }
+
     private TokenPair start() {
-        TokenPair pair = sessions.start(ACCOUNT_UUID, AccountType.USER);
+        return start(ACCOUNT_UUID);
+    }
+
+    private TokenPair start(String accountUuid) {
+        TokenPair pair = sessions.start(accountUuid, AccountType.USER);
         sids.add(sidOf(pair));
         return pair;
     }

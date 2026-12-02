@@ -55,8 +55,22 @@ public class SessionService {
         Duration refreshTtl = min(properties.refreshTokenTtl(), properties.maxLifetime());
 
         sessions.create(sid, new SessionOwner(accountUuid, accountType), refreshTokens.hash(refresh),
-                now, access.expiresAt(), refreshTtl);
+                now, access.expiresAt(), refreshTtl, properties.maxLifetime());
         return pair(access, refresh);
+    }
+
+    /**
+     * 비밀번호 변경 후 요청한 브라우저의 세션(keepSid)만 남기고 그 계정의 나머지 세션을 끊는다 (AUTH-74).
+     * 끊긴 세션은 기존 Access Token으로 접근하거나 Refresh Token으로 재발급할 수 없다.
+     * keepSid가 없거나 이미 끝났거나 다른 계정의 세션이면 401.
+     *
+     * @return 끊은 세션 수
+     */
+    public long revokeOtherSessions(String accountUuid, String keepSid) {
+        if (keepSid == null || keepSid.isBlank()) {
+            throw unauthorized();
+        }
+        return sessions.revokeOthers(accountUuid, keepSid, clock.instant()).orElseThrow(SessionService::unauthorized);
     }
 
     /** Refresh를 회전한다. 이미 회전된 Refresh가 오면 세션을 끊고 401. */
