@@ -15,13 +15,14 @@ import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.json.JsonMapper;
 
 class UserAccountActivationTest {
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final ProcessedEventRepository processedEvents = mock(ProcessedEventRepository.class);
     private final UserAccountService service = new UserAccountService(accounts, mock(OutboxEventRepository.class),
-            processedEvents, JsonMapper.builder().build());
+            processedEvents, JsonMapper.builder().build(), mock(PasswordEncoder.class));
     private final UUID eventId = UUID.randomUUID();
     private final UUID userUuid = UUID.randomUUID();
 
