@@ -19,8 +19,7 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 - 사전 요구사항은 JDK 21입니다.
 - macOS와 Linux에서는 `./gradlew bootRun`, Windows PowerShell에서는 `.\gradlew.bat bootRun`으로 실행합니다.
-- 기본 `local` 프로필은 Config Server 없이 시작하며 Swagger UI를 활성화합니다. 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
-- Config Server 설정을 가져오려면 `SPRING_PROFILES_ACTIVE=config-server`를 설정합니다. 로컬 Swagger UI도 함께 쓰려면 `local,config-server`를 지정합니다. `CONFIG_SERVER_URL`의 기본값은 `http://localhost:8888`입니다.
+- 기본 `local` 프로필은 Swagger UI를 활성화합니다. 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
 - JAR 빌드는 `./gradlew bootJar`로 확인합니다. GitHub Actions는 `develop`과 `main` 대상 PR에서 `build`로 테스트와 문서 생성까지 검증합니다.
 
 개발과 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.

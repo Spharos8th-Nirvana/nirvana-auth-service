@@ -2,7 +2,7 @@
 # - ${이름:기본값} 은 환경변수 "이름"의 값을 쓰고, 없으면 기본값을 쓴다. ${이름} 처럼 기본값이 없으면 꼭 넣어야 한다.
 # - 실제 비밀 값(DB 비밀번호, 서명 키, 시크릿)은 이 파일에 쓰지 않는다.
 #   로컬은 IntelliJ 실행 설정의 환경변수, 서버는 env 파일(docker run --env-file)에 넣는다.
-# - 아래 문서는 '---'로 나뉜다. 맨 위는 모든 환경 공통, 그 아래는 프로필(local·aws·config-server)별로 덮어쓰는 값이다.
+# - 아래 문서는 '---'로 나뉜다. 맨 위는 모든 환경 공통, 그 아래는 프로필(local·aws)별로 덮어쓰는 값이다.
 
 server:
   port: ${SERVER_PORT:8081}   # auth가 받는 포트
@@ -87,9 +87,6 @@ spring:
         "[delivery.timeout.ms]": 6000
   profiles:
     default: local   # 프로필을 지정하지 않으면 local로 뜬다
-  cloud:
-    config:
-      enabled: false   # 기본은 Config Server를 쓰지 않음. config-server 프로필에서만 켠다
   jpa:
     open-in-view: false   # 트랜잭션 밖(컨트롤러·응답 변환)에서 DB 지연 조회를 막음
     hibernate:
@@ -167,15 +164,3 @@ eureka:
 springdoc:
   api-docs:
     enabled: true   # 문서 JSON만 켬 (Gateway가 모아서 보여줌). Swagger UI는 꺼 둠
----
-# ── config-server 프로필: Config Server에서 설정을 받아올 때 ────
-# SPRING_PROFILES_ACTIVE에 config-server를 추가하면 켜진다. 연결 못 하면 기동 실패
-# 비밀 값(시크릿·개인키·DB 비밀번호)은 Config Server(config-repo)에 올리지 않는다
-spring:
-  config:
-    activate:
-      on-profile: config-server
-    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  cloud:
-    config:
-      enabled: true
