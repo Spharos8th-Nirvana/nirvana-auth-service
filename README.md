@@ -75,6 +75,13 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - 이벤트에는 `eventId`, `eventType`, `userUuid`, `name`, `countryCode`가 들어갑니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
 - 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
 
+### 마케팅 수신 동의 이벤트
+
+- 가입할 때 계정과 같은 트랜잭션에서 `marketingConsents` 행과 `MarketingConsentChanged` 이벤트를 저장합니다. Notification은 이 이벤트로 발송용 사본(`marketingConsentReplicas`)을 갱신합니다.
+- 토픽은 `AUTH_MARKETING_CONSENT_TOPIC`으로 설정하고 기본값은 `nirvana.auth.marketing-consent-changed`입니다. 파티션 키는 사용자 UUID입니다.
+- 메시지는 공통 envelope(AUTH-102) `{eventId, eventType, schemaVersion, occurredAt, producer, traceparent, payload}` 형식입니다. `schemaVersion`은 `1`, `producer`는 `auth-service`이고 `traceparent`는 분산 추적을 도입하기 전까지 `null`입니다.
+- `payload`는 `{userUuid, emailAllowed, smsAllowed, sourceVersion}`입니다. `sourceVersion`은 `marketingConsents.version`이며, 소비자는 저장된 값보다 낮은 이벤트를 무시합니다.
+
 입력값 검증에 실패하면 `400 VALIDATION_FAILED`와 `error.details` 배열을 반환합니다. 각 항목의 `field`는 요청 JSON의 필드 이름이고 `reason`은 표시할 문구입니다. 예를 들어 필수 약관에 동의하지 않으면 `field`가 `requiredTermsAgreed`인 항목이 내려갑니다. JSON 본문을 읽을 수 없거나 타입이 맞지 않으면 `400 INVALID_REQUEST`입니다. 오류 코드는 팀 공통 코드(`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL_SERVER_ERROR`)와 Auth 업무 코드를 씁니다.
 
 ## 일반 회원 로그인

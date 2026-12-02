@@ -1,6 +1,7 @@
 package com.nirvana.auth.integration;
 
 import com.nirvana.auth.domain.OutboxEvent;
+import com.nirvana.auth.dto.event.MarketingConsentChanged;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.repository.OutboxEventRepository;
 import java.time.LocalDateTime;
@@ -32,10 +33,12 @@ class OutboxPublisher {
 
     OutboxPublisher(OutboxEventRepository outbox, KafkaTemplate<String, String> kafka,
                     PlatformTransactionManager manager,
-                    @Value("${auth.outbox.profile-topic}") String profileTopic) {
+                    @Value("${auth.outbox.profile-topic}") String profileTopic,
+                    @Value("${auth.outbox.marketing-consent-topic}") String marketingConsentTopic) {
         this.outbox = outbox;
         this.kafka = kafka;
-        this.topics = Map.of(ProfileCreationRequested.TYPE, profileTopic);
+        this.topics = Map.of(ProfileCreationRequested.TYPE, profileTopic,
+                MarketingConsentChanged.TYPE, marketingConsentTopic);
         this.transaction = new TransactionTemplate(manager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
