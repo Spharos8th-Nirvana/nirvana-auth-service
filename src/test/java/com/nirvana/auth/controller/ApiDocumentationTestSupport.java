@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
+import com.nirvana.auth.service.OperatorLoginService;
 import com.nirvana.auth.service.PasswordChangeService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
@@ -62,6 +63,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected LoginService login;
+
+    @MockitoBean
+    protected OperatorLoginService operatorLogin;
 
     @MockitoBean
     protected SessionService sessions;
