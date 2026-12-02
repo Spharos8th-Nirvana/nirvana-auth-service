@@ -134,14 +134,6 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
-  kafka:
-    listener:
-      auto-startup: false   # 서버에 아직 Kafka 없음. Kafka 연결되면 삭제
-
-auth:
-  outbox:
-    # 서버에 Kafka 가 없어 1초마다 발행 실패 로그가 쌓이는 것을 줄임. Kafka 연결되면 삭제
-    publish-interval-ms: 600000
 
 management:
   health:
