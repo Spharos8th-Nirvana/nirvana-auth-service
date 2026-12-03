@@ -60,6 +60,9 @@ public class UserAccount {
     @Column(nullable = false)
     private LocalDateTime requiredTermsAgreedAt;
 
+    @Getter
+    private LocalDateTime withdrawalRequestedAt;
+
     @Column(insertable = false, updatable = false, length = 255)
     private String emailActive;
 
@@ -93,6 +96,16 @@ public class UserAccount {
     public void changeContact(String phone, Gender gender) {
         this.phone = Objects.requireNonNull(phone, "phone");
         this.gender = gender;
+    }
+
+    public void requestWithdrawal(LocalDateTime requestedAt) {
+        status = Status.WITHDRAWN_PENDING;
+        withdrawalRequestedAt = Objects.requireNonNull(requestedAt, "requestedAt");
+    }
+
+    public void cancelWithdrawal() {
+        status = Status.ACTIVE;
+        withdrawalRequestedAt = null;
     }
 
     public void changeEmail(String email) {
