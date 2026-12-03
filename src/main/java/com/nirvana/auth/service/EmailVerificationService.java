@@ -13,7 +13,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 /**
- * 이메일 인증번호 발송·확인과 인증 토큰 사용. 목적(가입, 비밀번호 재설정)마다 하위 클래스를 두고 Redis 키와 메일 제목을 나눈다.
+ * 이메일 인증번호 발송·확인과 인증 토큰 사용. 목적마다 하위 클래스를 두고 Redis 키와 메일 제목을 나눈다.
  * 인증번호는 5분, 토큰은 30분·1회용이며, 1분 재발송 제한과 5회 실패 제한이 있다.
  */
 @Slf4j
@@ -35,8 +35,12 @@ public abstract class EmailVerificationService {
     }
 
     public void sendCode(String email) {
+        sendCode(email, email);
+    }
+
+    protected void sendCode(String email, String verificationKey) {
         UUID owner = UUID.randomUUID();
-        if (!verification.reserveSend(purpose, email, owner)) {
+        if (!verification.reserveSend(purpose, verificationKey, owner)) {
             throw new BusinessException(ErrorCode.EMAIL_RESEND_TOO_SOON);
         }
 
@@ -48,12 +52,12 @@ public abstract class EmailVerificationService {
         message.setText("인증번호: " + code + "\n5분 이내에 입력해주세요.");
         try {
             mailSender.send(message);
-            verification.saveCode(purpose, email, owner, code);
+            verification.saveCode(purpose, verificationKey, owner, code);
         } catch (MailException exception) {
-            finish(email, owner, false);
+            finish(verificationKey, owner, false);
             throw new BusinessException(ErrorCode.EMAIL_DELIVERY_FAILED, exception);
         } catch (BusinessException exception) {
-            finish(email, owner, false);
+            finish(verificationKey, owner, false);
             throw exception;
         }
     }

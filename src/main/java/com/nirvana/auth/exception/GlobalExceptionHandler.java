@@ -17,6 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
 import com.nirvana.auth.dto.signup.SignupRequest;
+import com.nirvana.auth.dto.signup.OwnerSignupRequest;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -99,7 +100,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** @AssertTrue 메서드 검증의 필드 이름(예: newPasswordLengthValid)을 요청 JSON 필드 이름으로 바꾼다. */
     private static String inputField(Object target, String field) {
-        if (target instanceof SignupRequest) {
+        if (target instanceof SignupRequest || target instanceof OwnerSignupRequest) {
             return signupInputField(field);
         }
         if (target instanceof ChangePasswordRequest) {

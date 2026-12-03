@@ -1,0 +1,127 @@
+package com.nirvana.auth.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.nirvana.auth.domain.AccountType;
+import com.nirvana.auth.domain.OperatorAccount;
+import com.nirvana.auth.domain.OperatorAccount.Status;
+import com.nirvana.auth.dto.login.LoginCommand;
+import com.nirvana.auth.dto.token.TokenPair;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
+import com.nirvana.auth.repository.LoginAttemptRedisRepository;
+import com.nirvana.auth.repository.OperatorAccountRepository;
+import com.nirvana.auth.repository.ProcessedEventRepository;
+import com.nirvana.auth.service.OperatorLoginService;
+import com.nirvana.auth.service.OwnerReviewGateway;
+import com.nirvana.auth.service.OwnerReviewResultService;
+import com.nirvana.auth.service.OwnerSignupService;
+import com.nirvana.auth.service.PasswordAuthenticator;
+import com.nirvana.auth.service.SessionService;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.json.JsonMapper;
+
+class OwnerSignupReviewFlowTest {
+    private static final String EMAIL = "operator@example.invalid";
+    private static final String PASSWORD = "Example123!";
+    private final OperatorAccountRepository accounts = mock(OperatorAccountRepository.class);
+    private final ProcessedEventRepository events = mock(ProcessedEventRepository.class);
+    private final OwnerReviewGateway temple = mock(OwnerReviewGateway.class);
+    private final SessionService sessions = mock(SessionService.class);
+    private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
+    private final OwnerSignupService signup = new OwnerSignupService(accounts, passwords, temple);
+    private final OperatorLoginService login = new OperatorLoginService(accounts,
+            new PasswordAuthenticator(mock(LoginAttemptRedisRepository.class), passwords), sessions);
+    private final OwnerReviewResultListener listener = new OwnerReviewResultListener(JsonMapper.builder().build(),
+            new OwnerReviewResultService(accounts, events));
+    private OperatorAccount storedAccount;
+
+    @BeforeEach
+    void setUpAccountStore() {
+        when(accounts.findByEmail(EMAIL)).thenAnswer(call -> Optional.ofNullable(storedAccount));
+        when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> {
+            storedAccount = call.getArgument(0);
+            return storedAccount;
+        });
+    }
+
+    @Test
+    void approvedOperatorCanLogIn() {
+        String operatorUuid = signUpForReview();
+        when(accounts.updateStatus(operatorUuid, Status.PENDING_APPROVAL, Status.ACTIVE)).thenAnswer(call -> {
+            ReflectionTestUtils.setField(storedAccount, "status", Status.ACTIVE);
+            return 1;
+        });
+        var tokens = new TokenPair("test-access", "test-refresh", 900);
+        when(sessions.start(operatorUuid, AccountType.OPERATOR)).thenReturn(tokens);
+
+        receiveTempleResult(operatorUuid, "BusinessApproved");
+
+        var result = login.login(new LoginCommand(EMAIL, PASSWORD));
+        assertThat(result.accountUuid()).isEqualTo(operatorUuid);
+        assertThat(result.status()).isEqualTo("ACTIVE");
+        assertThat(result.tokens()).isEqualTo(tokens);
+    }
+
+    @Test
+    void rejectedOperatorCannotLogIn() {
+        String operatorUuid = signUpForReview();
+        when(accounts.deleteByUuidAndStatus(operatorUuid, Status.PENDING_APPROVAL)).thenAnswer(call -> {
+            storedAccount = null;
+            return 1;
+        });
+
+        receiveTempleResult(operatorUuid, "BusinessRejected");
+
+        assertLoginFails(ErrorCode.INVALID_CREDENTIALS);
+        verifyNoInteractions(sessions);
+    }
+
+    private String signUpForReview() {
+        UUID reviewUuid = UUID.randomUUID();
+        UUID certificateUuid = UUID.randomUUID();
+        LocalDate openingDate = LocalDate.of(2020, 1, 1);
+        when(temple.isConfigured()).thenReturn(true);
+        when(temple.submit(any())).thenReturn(reviewUuid);
+
+        var result = signup.signup(new OwnerSignupService.Command(EMAIL, PASSWORD, "UNIQUE_NUMBER",
+                "1234567890", "테스트 사찰", "대표자", openingDate, certificateUuid));
+
+        assertThat(result.status()).isEqualTo(Status.PENDING_APPROVAL);
+        assertThat(result.approvalRequestUuid()).isEqualTo(reviewUuid);
+        verify(temple).submit(new OwnerReviewGateway.Submission(result.operatorUuid(), "UNIQUE_NUMBER",
+                "1234567890", "테스트 사찰", "대표자", openingDate, certificateUuid));
+        assertLoginFails(ErrorCode.ACCOUNT_PENDING_APPROVAL);
+        verifyNoInteractions(sessions);
+        return result.operatorUuid();
+    }
+
+    private void receiveTempleResult(String operatorUuid, String eventType) {
+        UUID eventId = UUID.randomUUID();
+        when(events.markProcessed(eq(eventId.toString()), eq(eventType), any())).thenReturn(1);
+        String body = """
+                {"eventId":"%s","eventType":"%s","schemaVersion":1,"payload":{"operatorUuid":"%s"}}
+                """.formatted(eventId, eventType, operatorUuid);
+        listener.receive(new ConsumerRecord<>("owner-reviews", 0, 0L, operatorUuid, body));
+    }
+
+    private void assertLoginFails(ErrorCode code) {
+        assertThatThrownBy(() -> login.login(new LoginCommand(EMAIL, PASSWORD)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(code));
+    }
+}

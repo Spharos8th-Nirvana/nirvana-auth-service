@@ -101,7 +101,20 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`, 수동 심사 중인 `PENDING_APPROVAL` 계정은 `403 ACCOUNT_PENDING_APPROVAL`입니다.
 - 이메일이 없거나 비밀번호가 틀리면 상태와 관계없이 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원 로그인과 같고, 횟수는 따로 셉니다.
 - 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
-- 운영자 계정을 만드는 API는 아직 없습니다. 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 행을 직접 넣습니다.
+- OWNER 가입 접수는 아래 Temple 연동 설정이 필요합니다. 로그인만 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 테스트 행을 넣습니다.
+
+### OWNER 수동 심사 접수
+
+`POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(최대 20자), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
+
+Temple 계약 제안은 다음과 같습니다.
+
+- `auth.owner-review.url`은 Temple의 내부 심사 접수 URL입니다. `auth.owner-review.service-token`은 내부 호출용 토큰입니다. 두 설정이 있어야 Auth가 가입을 처리합니다.
+- Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID이며, 제안된 인증 헤더는 `X-Temple-Service-Token`입니다.
+- Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
+- 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
+- Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
+- 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
 ## 관리자 로그인
 

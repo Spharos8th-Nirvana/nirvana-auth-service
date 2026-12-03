@@ -2,9 +2,7 @@ name: Work branch lifecycle
 
 on:
   create:
-  issues:
-    types: [opened]
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [develop, main]
 
@@ -18,11 +16,8 @@ jobs:
       group: issue-for-branch-${{ github.event.ref }}
     permissions:
       issues: write
-    outputs:
-      issue-id: ${{ steps.issue.outputs.id }}
     steps:
       - name: Find or create the issue
-        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.ref }}
@@ -46,49 +41,14 @@ jobs:
               jq -sr --arg title "$title" \
                 '[.[][] | select(.title == $title and (has("pull_request") | not))][0].node_id // empty')"
             if [[ -z "$id" ]]; then
-              id="$(gh api --method POST "repos/$GITHUB_REPOSITORY/issues" \
-                -f "title=$title" -f "body=Tracks work on branch $BRANCH." --jq '.node_id')"
+              gh api --method POST "repos/$GITHUB_REPOSITORY/issues" \
+                -f "title=$title" -f "body=Tracks work on branch $BRANCH." --jq '.node_id' > /dev/null
             fi
           fi
-          printf 'id=%s\n' "$id" >> "$GITHUB_OUTPUT"
-
-  project:
-    needs: [branch-issue]
-    if: >-
-      always() && !cancelled() &&
-      (github.event_name == 'issues' || needs.branch-issue.outputs.issue-id != '')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Add issue to the NIRVANA project
-        env:
-          GH_TOKEN: ${{ secrets.NIRVANA_PROJECT_TOKEN }}
-          ISSUE_ID: ${{ github.event.issue.node_id || needs.branch-issue.outputs.issue-id }}
-          PROJECT_OWNER: Spharos8th-Nirvana
-          PROJECT_NUMBER: '5'
-        run: |
-          set -euo pipefail
-          if [[ -z "$GH_TOKEN" ]]; then
-            echo "::error::Configure NIRVANA_PROJECT_TOKEN with Projects write access."
-            exit 1
-          fi
-          project_id="$(gh api graphql -f owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" -f query='
-            query($owner: String!, $number: Int!) {
-              organization(login: $owner) { projectV2(number: $number) { id } }
-            }' --jq '.data.organization.projectV2.id // empty')"
-          if [[ -z "$project_id" ]]; then
-            echo "::error::NIRVANA project is inaccessible to NIRVANA_PROJECT_TOKEN."
-            exit 1
-          fi
-          gh api graphql -f project="$project_id" -f issue="$ISSUE_ID" -f query='
-            mutation($project: ID!, $issue: ID!) {
-              addProjectV2ItemById(input: {projectId: $project, contentId: $issue}) {
-                item { id }
-              }
-            }' --jq '.data.addProjectV2ItemById.item.id'
 
   close-issue:
     if: >-
-      github.event_name == 'pull_request_target' &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

@@ -107,7 +107,8 @@ public class EmailVerificationRedisRepository {
     /** 인증 목적. 목적마다 키를 따로 두어 한 목적의 인증번호·토큰을 다른 목적에 쓸 수 없다. */
     public enum Purpose {
         SIGNUP("auth:signup"),
-        PASSWORD_RESET("auth:password-reset");
+        PASSWORD_RESET("auth:password-reset"),
+        EMAIL_CHANGE("auth:email-change");
 
         private final String keyPrefix;
 
