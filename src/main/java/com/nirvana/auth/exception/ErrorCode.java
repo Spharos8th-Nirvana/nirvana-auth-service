@@ -21,6 +21,7 @@ public enum ErrorCode {
     EMAIL_DELIVERY_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했습니다. 잠시 후 다시 요청해주세요."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 제한된 계정입니다."),
+    INVALID_ACCOUNT_STATUS(HttpStatus.CONFLICT, "현재 계정 상태에서는 탈퇴를 신청하거나 취소할 수 없습니다."),
     ACCOUNT_PENDING_APPROVAL(HttpStatus.FORBIDDEN, "가입 심사가 진행 중인 계정입니다. 승인 후 로그인할 수 있습니다."),
     LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 많습니다. 5분 후 다시 시도해주세요."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),

@@ -15,6 +15,7 @@ import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
+import com.nirvana.auth.service.WithdrawalService;
 import com.nirvana.auth.support.TestInternalTokens;
 import com.nirvana.auth.support.TestJwtKeys;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +81,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected PasswordResetService passwordReset;
+
+    @MockitoBean
+    protected WithdrawalService withdrawals;
 
     @MockitoSpyBean
     protected SignupService signup;
