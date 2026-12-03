@@ -10,6 +10,7 @@ import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
 import com.nirvana.auth.service.OperatorLoginService;
 import com.nirvana.auth.service.PasswordChangeService;
+import com.nirvana.auth.service.PasswordResetService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
@@ -76,6 +77,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected PasswordChangeService passwords;
+
+    @MockitoBean
+    protected PasswordResetService passwordReset;
 
     @MockitoSpyBean
     protected SignupService signup;

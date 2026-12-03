@@ -42,9 +42,12 @@ public class SessionRedisRepository {
             """);
 
     // 계정의 세션 중 ARGV[1](유지할 sid)만 남기고 폐기한다. 유지할 세션이 없거나 이 계정 것이 아니면 -1.
+    // ARGV[1]이 빈 문자열이면 유지할 세션 없이 모두 폐기한다(revokeAll).
     // 세션 키는 sid 목록에서 만들므로 KEYS로 미리 넘길 수 없다(단일 Redis 전제).
     private static final RedisScript<Long> REVOKE_OTHERS = script("""
-            if redis.call('HGET', ARGV[3] .. ARGV[1], 'accountUuid') ~= ARGV[2] then return -1 end
+            if ARGV[1] ~= '' and redis.call('HGET', ARGV[3] .. ARGV[1], 'accountUuid') ~= ARGV[2] then
+                return -1
+            end
             local now = tonumber(ARGV[4])
             local revoked = 0
             for _, sid in ipairs(redis.call('SMEMBERS', KEYS[1])) do
@@ -120,6 +123,22 @@ public class SessionRedisRepository {
      * @return 폐기한 세션 수. 유지할 세션이 없거나 이 계정 것이 아니면 빈 값
      */
     public Optional<Long> revokeOthers(String accountUuid, String keepSid, Instant now) {
+        if (keepSid == null || keepSid.isEmpty()) {
+            return Optional.empty();
+        }
+        return revokeAccountSessions(accountUuid, keepSid, now);
+    }
+
+    /**
+     * 계정의 세션을 모두 폐기한다. 정리 방식은 {@link #revokeOthers}와 같다.
+     *
+     * @return 폐기한 세션 수
+     */
+    public long revokeAll(String accountUuid, Instant now) {
+        return revokeAccountSessions(accountUuid, "", now).orElse(0L);
+    }
+
+    private Optional<Long> revokeAccountSessions(String accountUuid, String keepSid, Instant now) {
         Long result = run(REVOKE_OTHERS, List.of(accountSessionsKey(accountUuid)),
                 keepSid, accountUuid, sessionKey(""), millis(now), refreshKey(""), revokedKey(""));
         return result == null || result < 0 ? Optional.empty() : Optional.of(result);

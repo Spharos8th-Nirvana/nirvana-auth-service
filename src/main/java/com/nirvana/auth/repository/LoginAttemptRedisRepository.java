@@ -65,6 +65,15 @@ public class LoginAttemptRedisRepository {
         }
     }
 
+    /** 실패 횟수와 잠금을 함께 지운다. 비밀번호 재설정에 성공했을 때 쓴다 (AUTH-88). */
+    public void unlock(AccountType type, String email) {
+        try {
+            redis.delete(List.of(failureKey(type, email), lockKey(type, email)));
+        } catch (DataAccessException exception) {
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, exception);
+        }
+    }
+
     static String failureKey(AccountType type, String email) {
         return "auth:login-fail:" + type.name() + ":" + emailHash(email);
     }

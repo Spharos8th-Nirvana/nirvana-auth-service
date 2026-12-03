@@ -73,6 +73,16 @@ public class SessionService {
         return sessions.revokeOthers(accountUuid, keepSid, clock.instant()).orElseThrow(SessionService::unauthorized);
     }
 
+    /**
+     * 그 계정의 세션을 모두 끊는다 (AUTH-88 비밀번호 재설정). 끊긴 세션은 기존 Access Token으로 접근하거나
+     * Refresh Token으로 재발급할 수 없다. 계정별 세션 목록에 없는 이전 세션은 끊지 못한다.
+     *
+     * @return 끊은 세션 수
+     */
+    public long revokeAllSessions(String accountUuid) {
+        return sessions.revokeAll(accountUuid, clock.instant());
+    }
+
     /** Refresh를 회전한다. 이미 회전된 Refresh가 오면 세션을 끊고 401. */
     public TokenPair refresh(String refreshToken) {
         String sid = refreshTokens.sidOf(refreshToken).orElseThrow(SessionService::unauthorized);

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class SignupVerificationRedisRepository {
+public class EmailVerificationRedisRepository {
     private static final String LEASE_SECONDS = "60";
     private static final String CODE_SECONDS = "300";
     private static final String TOKEN_SECONDS = "1800";
@@ -63,32 +63,32 @@ public class SignupVerificationRedisRepository {
 
     private final StringRedisTemplate redis;
 
-    public boolean reserveSend(String email, UUID owner) {
-        Keys keys = Keys.forEmail(email);
+    public boolean reserveSend(Purpose purpose, String email, UUID owner) {
+        Keys keys = Keys.of(purpose, email);
         return run(RESERVE_SEND, List.of(keys.lock(), keys.resend()), owner.toString(), LEASE_SECONDS);
     }
 
-    public void saveCode(String email, UUID owner, String code) {
-        Keys keys = Keys.forEmail(email);
+    public void saveCode(Purpose purpose, String email, UUID owner, String code) {
+        Keys keys = Keys.of(purpose, email);
         if (!run(SAVE_CODE, List.of(keys.lock(), keys.code(), keys.resend()), owner.toString(),
                 code, CODE_SECONDS, RESEND_SECONDS)) {
             throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
         }
     }
 
-    public boolean verifyCode(String email, String code, UUID token) {
-        Keys keys = Keys.forEmail(email);
+    public boolean verifyCode(Purpose purpose, String email, String code, UUID token) {
+        Keys keys = Keys.of(purpose, email);
         return run(VERIFY_CODE, List.of(keys.lock(), keys.code(), keys.token()), code, token.toString(),
                 TOKEN_SECONDS, MAX_ATTEMPTS);
     }
 
-    public boolean reserveToken(String email, UUID token, UUID owner) {
-        Keys keys = Keys.forEmail(email);
+    public boolean reserveToken(Purpose purpose, String email, UUID token, UUID owner) {
+        Keys keys = Keys.of(purpose, email);
         return run(RESERVE_TOKEN, List.of(keys.lock(), keys.token()), token.toString(), owner.toString(), LEASE_SECONDS);
     }
 
-    public void finish(String email, UUID owner, boolean consumed) {
-        Keys keys = Keys.forEmail(email);
+    public void finish(Purpose purpose, String email, UUID owner, boolean consumed) {
+        Keys keys = Keys.of(purpose, email);
         run(FINISH, List.of(keys.lock(), keys.token(), keys.code()), owner.toString(), Boolean.toString(consumed));
     }
 
@@ -104,11 +104,23 @@ public class SignupVerificationRedisRepository {
         return RedisScript.of(source, Long.class);
     }
 
+    /** 인증 목적. 목적마다 키를 따로 두어 한 목적의 인증번호·토큰을 다른 목적에 쓸 수 없다. */
+    public enum Purpose {
+        SIGNUP("auth:signup"),
+        PASSWORD_RESET("auth:password-reset");
+
+        private final String keyPrefix;
+
+        Purpose(String keyPrefix) {
+            this.keyPrefix = keyPrefix;
+        }
+    }
+
     private record Keys(String prefix) {
-        static Keys forEmail(String email) {
+        static Keys of(Purpose purpose, String email) {
             String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(
                     email.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
-            return new Keys("auth:signup:{" + encoded + "}");
+            return new Keys(purpose.keyPrefix + ":{" + encoded + "}");
         }
 
         String lock() { return prefix + ":lease"; }
