@@ -10,6 +10,7 @@ import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
 import com.nirvana.auth.service.OperatorLoginService;
 import com.nirvana.auth.service.OwnerSignupService;
+import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.PasswordChangeService;
 import com.nirvana.auth.service.PasswordResetService;
 import com.nirvana.auth.service.SessionService;
@@ -72,6 +73,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected OwnerSignupService ownerSignup;
+
+    @MockitoBean
+    protected OwnerReviewResultService ownerReviewResults;
 
     @MockitoBean
     protected AdminLoginService adminLogin;
