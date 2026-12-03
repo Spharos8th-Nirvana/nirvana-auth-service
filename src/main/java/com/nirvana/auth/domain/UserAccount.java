@@ -95,6 +95,10 @@ public class UserAccount {
         this.gender = gender;
     }
 
+    public void changeEmail(String email) {
+        this.email = Objects.requireNonNull(email, "email");
+    }
+
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);
