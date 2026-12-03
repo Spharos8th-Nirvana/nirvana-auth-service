@@ -105,6 +105,8 @@ def restDocs = tasks.register('restDocs') {
             'me/invalid-internal-token': '내 계정 조회 · 401 INVALID_INTERNAL_TOKEN',
             'me/unauthorized': '내 계정 조회 · 401 UNAUTHORIZED',
             'me/forbidden': '내 계정 조회 · 403 FORBIDDEN',
+            'me/update-succeeded': '내 계정 정보 변경 · 200',
+            'me/update-validation-failed': '내 계정 정보 변경 · 400 VALIDATION_FAILED',
             'me/marketing-consents/get-succeeded': '마케팅 수신 동의 조회 · 200',
             'me/marketing-consents/change-succeeded': '마케팅 수신 동의 변경 · 200',
             'me/marketing-consents/change-validation-failed': '마케팅 수신 동의 변경 · 400 VALIDATION_FAILED',

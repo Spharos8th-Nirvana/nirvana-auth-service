@@ -3,6 +3,7 @@ package com.nirvana.auth.service;
 import com.nirvana.auth.domain.OutboxEvent;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.account.AccountDetails;
+import com.nirvana.auth.dto.account.UpdateMyAccountCommand;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
@@ -57,10 +58,7 @@ public class UserAccountService {
     }
 
     public Optional<AccountDetails> findAccount(String uuid) {
-        return accounts.findByUuid(uuid)
-                .map(account -> new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(), account.getGender(),
-                        account.getSignupType(), account.getStatus(),
-                        account.getRequiredTermsAgreedAt().toInstant(ZoneOffset.UTC)));
+        return accounts.findByUuid(uuid).map(UserAccountService::toDetails);
     }
 
     /**
@@ -70,6 +68,25 @@ public class UserAccountService {
         return findAccount(uuid)
                 .filter(account -> account.status() != UserAccount.Status.WITHDRAWN)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * 휴대전화와 성별을 통째로 바꾼다 (AUTH-73, 결정 38). 인증·중복 검사는 하지 않는다(AUTH-06).
+     * 계정이 없거나 탈퇴 완료(WITHDRAWN)면 401 UNAUTHORIZED.
+     */
+    @Transactional
+    public AccountDetails updateMyAccount(String uuid, UpdateMyAccountCommand command) {
+        UserAccount account = accounts.findByUuidForUpdate(uuid)
+                .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        account.changeContact(command.phone(), command.gender());
+        return toDetails(account);
+    }
+
+    private static AccountDetails toDetails(UserAccount account) {
+        return new AccountDetails(account.getUuid(), account.getEmail(), account.getPhone(), account.getGender(),
+                account.getSignupType(), account.getStatus(),
+                account.getRequiredTermsAgreedAt().toInstant(ZoneOffset.UTC));
     }
 
     /**

@@ -142,6 +142,15 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 
 `GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. `gender`는 `MALE`·`FEMALE`이고, 가입할 때 선택하지 않았으면 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
 
+### 계정 정보 변경
+
+`PUT /api/v1/auth/me`에 `{"phone", "gender"}`를 보내면 휴대전화와 성별을 통째로 교체하고 `200`과 조회와 같은 형식의 변경 후 계정 정보를 반환합니다.
+
+- `phone`은 필수이며 국내 휴대전화 번호만 받습니다(01X로 시작하는 숫자 10~11자리, `^01[016789][0-9]{7,8}$`). 하이픈·공백은 프론트가 빼고 보내며, 들어 있으면 거절합니다. 인증·중복 검사는 하지 않습니다. 위반하면 `400 VALIDATION_FAILED`(`field`: `phone`)입니다.
+- `gender`는 `MALE`·`FEMALE`이며, 보내지 않거나 `null`이면 미입력으로 저장합니다. 그 밖의 값은 `400 INVALID_REQUEST`입니다.
+- 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`, 일반 회원이 아니면 `403 FORBIDDEN`입니다.
+- 이름·닉네임·국가는 Member의 `PUT /profiles/me`, 이메일·비밀번호는 별도 API로 바꿉니다. 회원정보 화면은 바뀐 쪽 API만 호출합니다.
+
 | 요청 | JSON 본문 | 응답 |
 | --- | --- | --- |
 | `GET /api/v1/auth/me/marketing-consents` | 없음 | `200`, `data.emailAllowed`, `smsAllowed`, `emailConsentedAt`, `smsConsentedAt`(UTC, 동의한 적이 없으면 `null`) |
