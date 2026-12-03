@@ -19,8 +19,179 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 - 사전 요구사항은 JDK 21입니다.
 - macOS와 Linux에서는 `./gradlew bootRun`, Windows PowerShell에서는 `.\gradlew.bat bootRun`으로 실행합니다.
-- 기본 `local` 프로필은 Config Server 없이 시작하며 Swagger UI를 활성화합니다. 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
-- Config Server 설정을 가져오려면 `SPRING_PROFILES_ACTIVE=config-server`를 설정합니다. 로컬 Swagger UI도 함께 쓰려면 `local,config-server`를 지정합니다. `CONFIG_SERVER_URL`의 기본값은 `http://localhost:8888`입니다.
-- JAR 빌드는 `./gradlew bootJar`로 확인합니다. GitHub Actions도 `develop`과 `main` 대상 PR에서 이 빌드를 실행합니다.
+- 기본 `local` 프로필은 Swagger UI를 활성화합니다. 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.
+- JAR 빌드는 `./gradlew bootJar`로 확인합니다. GitHub Actions는 `develop`과 `main` 대상 PR에서 `build`로 테스트와 문서 생성까지 검증합니다.
 
 개발과 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
+
+## 로그인 토큰 서명 키 (RS256)
+
+Auth는 Access Token을 RSA 개인키로 서명하고, Gateway는 짝이 되는 공개키로 검증합니다. **키가 설정되지 않으면 Auth는 기동하지 않습니다.** 키 파일(`*.pem`)은 커밋하지 않습니다.
+
+1. Git Bash에서 키 쌍을 만듭니다(2048비트 이상, PKCS#8).
+
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-jwt-private.pem
+   openssl pkey -in auth-jwt-private.pem -pubout -out auth-jwt-public.pem
+   ```
+
+2. Auth 실행 환경에 아래 값을 설정합니다. 로컬은 IntelliJ 실행 설정, 서버는 env 파일에 넣습니다.
+
+   | 환경변수 | 값 |
+   | --- | --- |
+   | `AUTH_JWT_KEY_ID` | 키 이름(`kid`). 예: `auth-2026-11` |
+   | `AUTH_JWT_PRIVATE_KEY` | `auth-jwt-private.pem` 내용 전체. 한 줄로 넣을 때는 줄바꿈을 `\n`으로 적습니다 |
+   | `AUTH_JWT_ISSUER` | 선택. 기본값 `auth-service`. Gateway의 `gateway.jwt.issuer`와 같아야 합니다 |
+   | `AUTH_JWT_ACCESS_TOKEN_TTL` | 선택. 기본값 `15m` |
+
+3. 공개키(`auth-jwt-public.pem`)는 Gateway 설정 `gateway.jwt.public-keys.{kid}`에 넣습니다. 개인키는 config-repo에 올리지 않습니다.
+
+테스트는 실행할 때마다 임시 키 쌍을 만들어 사용합니다.
+
+## 이메일 회원가입 (Gmail)
+
+Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://support.google.com/mail/answer/185833)를 발급합니다. IntelliJ 실행 설정이나 현재 셸에 아래 환경변수를 설정한 뒤 Auth를 시작합니다. 기존 MySQL 연결 설정도 필요합니다.
+
+| 환경변수 | 값 |
+| --- | --- |
+| `GMAIL_SMTP_USERNAME` | 발신에 사용할 Gmail 주소 |
+| `GMAIL_SMTP_APP_PASSWORD` | 해당 계정에서 발급한 앱 비밀번호 |
+| `REDIS_HOST`, `REDIS_PORT` | 가입 이메일 인증 상태를 저장하는 Redis 주소. 기본값은 `127.0.0.1:6379` |
+| `REDIS_PASSWORD` | Redis 인증을 사용하는 환경에 설정 |
+
+| 요청 | JSON 본문 | 성공 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/signup/email-verification/send` | `{"email":"확인할 수 있는 테스트 메일 주소"}` | `204`. 가입할 수 있는 이메일이면 인증번호를 발송합니다. 이미 가입된 이메일은 `409 EMAIL_ALREADY_USED`를 반환합니다. |
+| `POST /api/v1/auth/signup/email-verification/verify` | `{"email":"발송 요청에 사용한 주소","code":"받은 6자리 코드"}` | `200`, `data.verificationToken` |
+
+인증번호는 발송 후 5분 동안 유효합니다. 가입 토큰은 인증번호 확인에 성공한 시점부터 30분 동안 유효합니다. 로컬 테스트에서는 발송 후 1분이 지나야 재발송할 수 있고, 코드 확인에 5회 실패하면 새 코드를 받아야 합니다. 인증 상태는 Redis에 저장합니다. Redis에 접근할 수 없으면 가입 인증은 `503 SERVICE_UNAVAILABLE`로 응답합니다. 로컬 Auth는 Gmail SMTP를 사용해 테스트 메일을 실제 주소로 보냅니다. 필수 약관에 동의한 뒤 발송·검증을 진행합니다. `POST /api/v1/auth/signup`에는 이메일, 인증 증빙(`verificationToken`), 나머지 가입 정보 및 필수 약관 동의 여부를 전달합니다. 가입 시 이메일 중복을 다시 확인합니다. 배포용 Notification 발송은 후속 단계입니다.
+
+가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다. 이벤트의 `eventId`는 같은 트랜잭션에서 `processedEvents`에 기록해, 같은 이벤트가 다시 와도 한 번만 반영합니다. `eventId`가 없는 이전 형식 이벤트는 기록 없이 반영하며, 전환은 `PENDING_REGISTRATION`일 때만 일어납니다.
+
+### 가입 후 프로필 생성 이벤트
+
+- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 실패하면 `nextAttemptAt` 이후 다시 시도합니다.
+- Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_USER_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.user`이고 파티션 키는 사용자 UUID입니다.
+- `aws`를 포함해 가입을 제공하는 환경에는 Kafka와 Member 연결이 필요합니다. 프로필 완료 리스너는 기본 활성화되며, 전체 가입 흐름을 검증하려면 가입 후 계정이 `ACTIVE`로 전환되는지 확인합니다. `AUTH_PROFILE_COMPLETION_ENABLED=false`는 완료 이벤트 소비가 필요 없는 환경에서 사용합니다.
+- 이벤트에는 `eventId`, `eventType`, `userUuid`, `name`, `countryCode`가 들어갑니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
+- 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
+
+### 마케팅 수신 동의 이벤트
+
+- 가입할 때 계정과 같은 트랜잭션에서 `marketingConsents` 행과 `MarketingConsentChanged` 이벤트를 저장합니다. 동의를 변경해 값이 실제로 바뀔 때도 같은 이벤트를 저장합니다. Notification은 이 이벤트로 발송용 사본(`marketingConsentReplicas`)을 갱신합니다.
+- 토픽은 `AUTH_MARKETING_CONSENT_TOPIC`으로 설정하고 기본값은 `nirvana.auth.marketing-consent-changed`입니다. 파티션 키는 사용자 UUID입니다.
+- 메시지는 공통 envelope(AUTH-102) `{eventId, eventType, schemaVersion, occurredAt, producer, traceparent, payload}` 형식입니다. `schemaVersion`은 `1`, `producer`는 `auth-service`이고 `traceparent`는 분산 추적을 도입하기 전까지 `null`입니다.
+- `payload`는 `{userUuid, emailAllowed, smsAllowed, sourceVersion}`입니다. `sourceVersion`은 `marketingConsents.version`이며, 소비자는 저장된 값보다 낮은 이벤트를 무시합니다.
+
+입력값 검증에 실패하면 `400 VALIDATION_FAILED`와 `error.details` 배열을 반환합니다. 각 항목의 `field`는 요청 JSON의 필드 이름이고 `reason`은 표시할 문구입니다. 예를 들어 필수 약관에 동의하지 않으면 `field`가 `requiredTermsAgreed`인 항목이 내려갑니다. JSON 본문을 읽을 수 없거나 타입이 맞지 않으면 `400 INVALID_REQUEST`입니다. 오류 코드는 팀 공통 코드(`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL_SERVER_ERROR`)와 Auth 업무 코드를 씁니다.
+
+## 일반 회원 로그인
+
+`POST /api/v1/auth/login`에 `{"email", "password"}`를 보내면 `200`과 `data.accessToken`, `refreshToken`, `expiresIn`(초), `accountUuid`, `accountType`(`USER`), `status`를 반환합니다. 실행하려면 위의 서명 키와 Redis가 필요합니다.
+
+- `ACTIVE`, `PENDING_REGISTRATION`, `WITHDRAWN_PENDING` 계정이 로그인할 수 있습니다. 프론트는 `status`로 화면을 구분합니다.
+- 이메일이 없거나 비밀번호가 틀리면 둘을 구분하지 않고 `401 INVALID_CREDENTIALS`를 반환합니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`입니다.
+- 같은 이메일로 5회 연속 실패하면 5분 동안 `429 LOGIN_LOCKED`를 반환합니다. 없는 이메일도 똑같이 셉니다. 마지막 실패 후 5분 동안 실패가 없거나 로그인에 성공하면 횟수가 초기화됩니다. 운영자·관리자 로그인과는 따로 셉니다.
+- 로그인할 때마다 브라우저 세션(`sid`)이 새로 생기고 Redis에 저장됩니다. Refresh Token은 14일, 최초 로그인부터 최대 30일까지 재발급할 수 있습니다.
+
+## 운영자 로그인
+
+`POST /api/v1/auth/operators/login`에 `{"email", "password"}`를 보내면 일반 회원 로그인과 같은 형식으로 `200`을 반환하고 `accountType`은 `OPERATOR`입니다. `operatorAccounts`에서 이메일로 계정을 찾습니다.
+
+- `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`, 수동 심사 중인 `PENDING_APPROVAL` 계정은 `403 ACCOUNT_PENDING_APPROVAL`입니다.
+- 이메일이 없거나 비밀번호가 틀리면 상태와 관계없이 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원 로그인과 같고, 횟수는 따로 셉니다.
+- 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
+- 운영자 계정을 만드는 API는 아직 없습니다. 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 행을 직접 넣습니다.
+
+## 관리자 로그인
+
+`POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.
+
+- `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`입니다.
+- 이메일이 없거나, 삭제됐거나, 비밀번호가 틀리면 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원·운영자 로그인과 따로 셉니다.
+- `role`(`ADMIN`·`SUPER_ADMIN`)은 토큰에 넣지 않습니다. 지금은 두 역할의 권한 차이가 없습니다.
+- 관리자 계정은 배포 때 SQL로 넣으며 생성 API는 없습니다.
+
+## 토큰 재발급·로그아웃
+
+| 요청 | JSON 본문 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/token/refresh` | `{"refreshToken"}` | `200`, `data.accessToken`, `refreshToken`(새 값), `expiresIn`. 보낸 refreshToken은 더 쓸 수 없습니다. 무효·이미 사용·30일 초과면 `401 UNAUTHORIZED` |
+| `POST /api/v1/auth/logout` | `{"refreshToken"}` (없어도 됨) | 항상 `204`. 그 브라우저의 세션만 끊고, `auth:revoked-sid:{sid}`를 남은 Access 수명만큼 등록합니다 |
+
+- 이미 사용한 refreshToken이 다시 오면 탈취로 보고 그 세션을 끊습니다. 프론트는 동시에 401을 받아도 재발급을 한 번만 보내야 합니다(AUTH-98).
+- Redis에 접근할 수 없으면 두 API 모두 `503 SERVICE_UNAVAILABLE`입니다. 로그아웃도 세션을 끊지 못한 경우 204 대신 503으로 알립니다.
+
+## 로그인이 필요한 API (내부 인증 시크릿)
+
+프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증(서명·만료·Redis 차단)한 뒤 클라이언트가 보낸 신원·시크릿 헤더를 지우고, `X-User-Id`(계정 UUID), `X-Account-Type`, `X-Internal-Token`(공유 시크릿)을 붙여 Auth로 넘깁니다. 익명 요청에는 세 헤더가 모두 없습니다.
+
+Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간으로 비교하고, 같으면 두 신원 헤더를 그대로 믿습니다.
+
+| 경우 | 응답 |
+| --- | --- |
+| 시크릿이 없거나 다름 | `401 INVALID_INTERNAL_TOKEN` |
+| `X-User-Id`가 없거나 UUID가 아님, `X-Account-Type`이 없음 | `401 UNAUTHORIZED` |
+| 일반 회원(`USER`)이 아님 | `403 FORBIDDEN` |
+
+| 환경변수 | 값 |
+| --- | --- |
+| `INTERNAL_TOKEN_SECRET` | 모든 서비스가 함께 쓰는 내부 인증 시크릿(32자 이상). Gateway·다른 서비스와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+
+값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 32자보다 짧으면 기동하지 않습니다.
+
+`GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. `gender`는 `MALE`·`FEMALE`이고, 가입할 때 선택하지 않았으면 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
+
+### 계정 정보 변경
+
+`PUT /api/v1/auth/me`에 `{"phone", "gender"}`를 보내면 휴대전화와 성별을 통째로 교체하고 `200`과 조회와 같은 형식의 변경 후 계정 정보를 반환합니다.
+
+- `phone`은 필수이며 국내 휴대전화 번호만 받습니다(01X로 시작하는 숫자 10~11자리, `^01[016789][0-9]{7,8}$`). 하이픈·공백은 프론트가 빼고 보내며, 들어 있으면 거절합니다. 인증·중복 검사는 하지 않습니다. 위반하면 `400 VALIDATION_FAILED`(`field`: `phone`)입니다.
+- `gender`는 `MALE`·`FEMALE`이며, 보내지 않거나 `null`이면 미입력으로 저장합니다. 그 밖의 값은 `400 INVALID_REQUEST`입니다.
+- 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`, 일반 회원이 아니면 `403 FORBIDDEN`입니다.
+- 이름·닉네임·국가는 Member의 `PUT /profiles/me`, 이메일·비밀번호는 별도 API로 바꿉니다. 회원정보 화면은 바뀐 쪽 API만 호출합니다.
+
+| 요청 | JSON 본문 | 응답 |
+| --- | --- | --- |
+| `GET /api/v1/auth/me/marketing-consents` | 없음 | `200`, `data.emailAllowed`, `smsAllowed`, `emailConsentedAt`, `smsConsentedAt`(UTC, 동의한 적이 없으면 `null`) |
+| `PATCH /api/v1/auth/me/marketing-consents` | `{"emailAllowed", "smsAllowed"}` 중 하나 이상 | `200`, 변경 후 값(조회와 같은 형식). 둘 다 없으면 `400 VALIDATION_FAILED`(`field`: `anyConsentPresent`) |
+
+- 보낸 항목만 바꿉니다. 거부에서 동의로 바뀐 항목만 동의 시각을 갱신하고, 동의를 철회해도 마지막 동의 시각은 남깁니다.
+- 값이 실제로 바뀌면 `MarketingConsentChanged`를 발행하고, 같은 값을 다시 보내면 발행하지 않습니다.
+- 동의 저장 도입 전에 가입해 동의 행이 없는 계정은 조회 시 모두 거부로 보고, 변경 시 행을 새로 만듭니다.
+- 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다. SMS 동의는 저장만 하고 현재 SMS 발송은 없습니다.
+
+### 비밀번호 변경
+
+`PUT /api/v1/auth/me/password`에 `{"currentPassword", "newPassword", "newPasswordConfirmation"}`을 보내면 `204`입니다.
+
+- 새 비밀번호는 가입과 같은 정책(AUTH-15)을 따릅니다. 위반하거나 확인값이 다르면 `400 VALIDATION_FAILED`이고 `field`는 `newPassword`·`newPasswordConfirmation`입니다.
+- 현재 비밀번호가 틀리면 `400 PASSWORD_MISMATCH`(재발급을 일으키지 않도록 401이 아님), 소셜 전용 계정이면 `403 FORBIDDEN`입니다.
+- 요청한 브라우저의 세션은 유지하고 같은 계정의 다른 세션은 모두 끊습니다. 끊긴 세션은 Refresh Token을 지우고 `auth:revoked-sid:{sid}`를 남은 Access 수명만큼 등록해, 기존 Access로 접근하거나 재발급할 수 없습니다.
+- 현재 세션은 Gateway가 Access Token의 `sid`로 붙이는 `X-Session-Id` 헤더로 알아냅니다. 헤더가 없거나 이 계정의 살아 있는 세션이 아니면 `401 UNAUTHORIZED`입니다.
+- 계정별 세션 목록은 Redis `auth:account-sessions:{accountUuid}` 집합에 로그인할 때 넣고, 마지막 로그인부터 세션 최대 수명(30일) 동안 보관합니다. 이 기능 배포 전에 만든 세션은 목록에 없어 끊기지 않습니다.
+- 세션을 먼저 끊고 비밀번호를 저장합니다. Redis 장애로 세션을 끊지 못하면 `503 SERVICE_UNAVAILABLE`이고 비밀번호도 바뀌지 않습니다.
+
+## 비밀번호 재설정
+
+로그인하지 않은 일반 회원이 가입 이메일 인증으로 비밀번호를 바꿉니다. 로그인 이메일 찾기는 제공하지 않습니다(고객 문의 안내). 세 API 모두 Gateway 공개 경로입니다.
+
+| 요청 | JSON 본문 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/password-reset/email-verification/send` | `{"email"}` | `204` |
+| `POST /api/v1/auth/password-reset/email-verification/verify` | `{"email", "code"}` | `200`, `data.resetToken` |
+| `POST /api/v1/auth/password/reset` | `{"email", "resetToken", "newPassword", "newPasswordConfirmation"}` | `204` |
+
+- 계정이 있는지 알리지 않도록 발송은 항상 같은 `204`입니다. 비밀번호가 있고 탈퇴 완료(`WITHDRAWN`)가 아닌 계정에만 메일을 보내고, 계정이 없거나 소셜 전용·탈퇴 완료면 메일 없이 같은 Redis 상태만 남깁니다. 그래서 1분 재발송 제한(`429 EMAIL_RESEND_TOO_SOON`)도 계정 유무와 관계없이 똑같습니다. 메일 발송 실패는 `503 EMAIL_DELIVERY_FAILED`입니다.
+- 정지(`SUSPENDED`)·비활성 계정도 재설정할 수 있지만 로그인 제한(`403 ACCOUNT_SUSPENDED`)은 그대로입니다.
+- 인증번호는 5분 유효하고 5회 틀리면 무효(`400 INVALID_EMAIL_VERIFICATION_CODE`)입니다. `resetToken`은 30분·1회용입니다. Redis 키는 `auth:password-reset:{…}`로 가입 인증(`auth:signup:{…}`)과 나눠, 가입 인증 토큰으로 재설정하거나 그 반대로 쓸 수 없습니다.
+- 새 비밀번호는 가입과 같은 정책(AUTH-15)을 따르며 위반하거나 확인값이 다르면 `400 VALIDATION_FAILED`입니다. `resetToken`이 만료·사용됨·이메일 불일치면 `400 INVALID_EMAIL_VERIFICATION_TOKEN`입니다.
+- 성공하면 그 계정의 세션을 모두 끊습니다. 정리 방식은 비밀번호 변경과 같고, 계정별 세션 목록이 생기기 전에 만든 세션은 끊지 못합니다. 세션을 먼저 끊고 비밀번호를 저장하므로 Redis 장애면 `503 SERVICE_UNAVAILABLE`이고 비밀번호는 바뀌지 않으며 `resetToken`은 다시 쓸 수 있습니다.
+- 성공하면 일반 회원 로그인의 실패 횟수와 5분 잠금도 지웁니다.
+
+## API 문서
+
+- 이메일 인증과 회원가입 API는 실행 프로필과 관계없이 등록됩니다. `local` 프로필은 기본값이며, 로컬 주소에서 Swagger UI와 `/v3/api-docs`를 제공합니다.
+- `./gradlew restDocs` 또는 Windows에서 `.\gradlew.bat restDocs`를 실행하면 테스트를 거쳐 `build/docs/auth-api.md`를 생성합니다. 요청·응답 예시는 테스트 입력만 사용합니다.
+
+로컬 Redis를 띄운 뒤 환경변수 AUTH_TEST_REDIS_PORT에 그 포트를 지정하고 Gradle uild를 실행하면 Redis 가입 인증 통합 테스트도 실행됩니다.

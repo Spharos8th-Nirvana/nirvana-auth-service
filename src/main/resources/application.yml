@@ -1,25 +1,117 @@
-server:
-  port: ${SERVER_PORT:8081}
+# auth-service 설정
+# - ${이름:기본값} 은 환경변수 "이름"의 값을 쓰고, 없으면 기본값을 쓴다. ${이름} 처럼 기본값이 없으면 꼭 넣어야 한다.
+# - 실제 비밀 값(DB 비밀번호, 서명 키, 시크릿)은 이 파일에 쓰지 않는다.
+#   로컬은 IntelliJ 실행 설정의 환경변수, 서버는 env 파일(docker run --env-file)에 넣는다.
+# - 아래 문서는 '---'로 나뉜다. 맨 위는 모든 환경 공통, 그 아래는 프로필(local·aws)별로 덮어쓰는 값이다.
 
+server:
+  port: ${SERVER_PORT:8081}   # auth가 받는 포트
+
+# ── auth 전용 설정 ─────────────────────────────────────────────
+auth:
+  # Access Token(JWT) 발급. RS256 개인키로 서명하고, Gateway가 짝인 공개키로 검증한다
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER:auth-service}           # 토큰 iss. Gateway의 GATEWAY_JWT_ISSUER와 같아야 한다
+    key-id: ${AUTH_JWT_KEY_ID:}                       # 서명 키 이름(kid). Gateway의 GATEWAY_JWT_KID와 같아야 한다. 없으면 기동 실패
+    private-key: ${AUTH_JWT_PRIVATE_KEY:}             # 서명 개인키(PKCS#8 PEM, 한 줄이면 줄바꿈을 \n으로). 없으면 기동 실패
+    access-token-ttl: ${AUTH_JWT_ACCESS_TOKEN_TTL:15m} # Access Token 수명
+
+  # Gateway·다른 서비스가 X-Internal-Token 헤더로 보내는 공유 시크릿 (결정 34)
+  # 모든 서비스가 같은 값(32자 이상). 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401, 32자 미만이면 기동 실패
+  internal-token:
+    secret: ${INTERNAL_TOKEN_SECRET:}
+
+  # 로그인 세션(sid)·Refresh Token. Redis에 저장한다
+  session:
+    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:14d}  # Refresh Token 하나의 수명. 재발급할 때마다 새로 14일
+    max-lifetime: ${AUTH_SESSION_MAX_LIFETIME:30d}    # 최초 로그인부터 세션이 살 수 있는 최대 기간. 지나면 다시 로그인
+
+  # Member가 프로필을 다 만들었다는 이벤트를 받는 Kafka 구독 설정 (가입 완료 처리)
+  profile-completion:
+    topic: ${MEMBER_PROFILE_COMPLETED_TOPIC:nirvana.member.profile-created}   # 구독할 토픽
+    group-id: ${AUTH_PROFILE_COMPLETION_GROUP_ID:auth-profile-completion}     # Kafka 컨슈머 그룹
+
+  # 가입 시 DB outbox 테이블에 쌓은 "프로필 생성 요청" 이벤트를 Kafka로 내보내는 설정
+  outbox:
+    profile-topic: ${AUTH_USER_TOPIC:nirvana.auth.user}           # 발행할 토픽 (Member가 구독)
+    marketing-consent-topic: ${AUTH_MARKETING_CONSENT_TOPIC:nirvana.auth.marketing-consent-changed}  # 마케팅 동의 변경 토픽 (Notification이 구독)
+    publish-interval-ms: ${OUTBOX_PUBLISH_INTERVAL_MS:1000}      # outbox를 확인하는 주기(밀리초)
+
+# ── Spring 공통 설정 ───────────────────────────────────────────
 spring:
   application:
-    name: auth-service
+    name: auth-service   # 서비스 이름. Eureka 등록 이름이자 Gateway 라우트(lb://auth-service) 대상
+  # MySQL (로컬 기본값: 127.0.0.1:13306, DB nirvana_auth)
   datasource:
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:13306}/nirvana_auth
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD}
+    password: ${DB_PASSWORD}   # 기본값 없음. 꼭 넣어야 한다
+  # 가입 인증번호 메일 발송 (Gmail SMTP). 비밀번호는 Google 앱 비밀번호
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GMAIL_SMTP_USERNAME:}
+    password: ${GMAIL_SMTP_APP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true          # TLS로 암호화해서 보냄
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 5000        # 메일 서버 응답 대기 5초. 넘으면 발송 실패(503)
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  # Redis: 가입 인증번호, 로그인 실패 횟수, 로그인 세션·Refresh Token 저장
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s   # Redis가 응답 없으면 2초 뒤 실패 → 503 SERVICE_UNAVAILABLE
+      timeout: 2s
+  # Kafka: 가입 이벤트 발행(outbox)과 Member 프로필 완료 이벤트 구독
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest   # 처음 붙을 때 토픽의 처음부터 읽음
+      enable-auto-commit: false     # 처리가 끝난 뒤에 커밋(처리 전 유실 방지)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record              # 메시지 한 건 처리할 때마다 커밋
+      auto-startup: ${AUTH_PROFILE_COMPLETION_ENABLED:true}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all                     # 모든 복제본이 받았을 때만 발행 성공으로 봄
+      properties:
+        "[max.block.ms]": 2000      # Kafka에 연결 못 하면 오래 붙잡지 않고 실패 (outbox가 다음에 재시도)
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 6000
   profiles:
-    default: local
-  cloud:
-    config:
-      enabled: false
+    default: local   # 프로필을 지정하지 않으면 local로 뜬다
+  jpa:
+    open-in-view: false   # 트랜잭션 밖(컨트롤러·응답 변환)에서 DB 지연 조회를 막음
+    hibernate:
+      ddl-auto: none      # 테이블을 자동으로 만들거나 바꾸지 않음 (DDL은 따로 관리)
+      naming:
+        # 엔티티의 테이블·컬럼 이름을 그대로 씀 (userAccounts처럼 camelCase 유지)
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
 
+eureka:
+  client:
+    enabled: false   # 로컬에서는 Eureka 없이 실행 (서버는 aws 프로필에서 켠다)
+
+# API 문서(Swagger). 기본은 끄고 local 프로필에서 켠다
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
 ---
+# ── local 프로필: 내 PC에서 실행할 때 (기본값) ─────────────────
+server:
+  address: 127.0.0.1   # 내 PC에서만 접속 가능
+
 spring:
   config:
     activate:
@@ -27,15 +119,42 @@ spring:
 
 springdoc:
   api-docs:
-    enabled: true
+    enabled: true     # /v3/api-docs
   swagger-ui:
-    enabled: true
+    enabled: true     # /swagger-ui
 ---
+# ── aws 프로필: 서버(개발 노트북·운영 EC2)에서 실행할 때 ───────
+# 배포 워크플로가 SPRING_PROFILES_ACTIVE=aws 로 띄우고, 값은 서버 env 파일에서 받는다
+#   개발 서버: C:\dev-env\auth.env / 운영 EC2: /home/ubuntu/env/auth.env
 spring:
   config:
     activate:
-      on-profile: config-server
-    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  cloud:
-    config:
-      enabled: true
+      on-profile: aws
+  datasource:
+    # 서버 env 파일에서 받음 (/home/ubuntu/env/auth.env)
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+management:
+  health:
+    # 서버에 아직 Redis·메일 연결이 없음 → 배포 확인(health)에서만 제외. 연결되면 삭제
+    redis:
+      enabled: false
+    mail:
+      enabled: false
+
+server:
+  forward-headers-strategy: framework   # Gateway·프록시가 붙인 X-Forwarded-* 헤더로 원래 주소·프로토콜을 판단
+
+eureka:
+  client:
+    enabled: true   # 서버에서는 Eureka에 등록 → Gateway가 lb://auth-service 로 찾아옴
+    service-url:
+      defaultZone: ${EUREKA_URL:http://eureka:8761/eureka/}
+  instance:
+    prefer-ip-address: true   # 호스트 이름 대신 IP로 등록
+
+springdoc:
+  api-docs:
+    enabled: true   # 문서 JSON만 켬 (Gateway가 모아서 보여줌). Swagger UI는 꺼 둠
