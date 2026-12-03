@@ -1,6 +1,7 @@
 package com.nirvana.auth.domain;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -39,6 +40,15 @@ public class OperatorAccount {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status;
+
+    public static OperatorAccount pendingApproval(String email, String passwordHash) {
+        var account = new OperatorAccount();
+        account.uuid = UUID.randomUUID().toString();
+        account.email = email;
+        account.passwordHash = passwordHash;
+        account.status = Status.PENDING_APPROVAL;
+        return account;
+    }
 
     /** 로그인 비밀번호 해시. 운영자는 항상 비밀번호가 있지만 공통 로그인 흐름에 맞춰 Optional로 준다. */
     public Optional<String> passwordHash() {

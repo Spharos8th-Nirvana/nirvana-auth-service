@@ -1,0 +1,56 @@
+package com.nirvana.auth.dto.signup;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.nirvana.auth.dto.PasswordPolicy;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+
+public record OwnerSignupRequest(
+        @NotBlank @Email @Size(max = 255) String email,
+        @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String password,
+        @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String passwordConfirmation,
+        @NotNull RegistrationType registrationType,
+        @NotBlank @Size(max = 32) String registrationNumber,
+        @NotBlank @Size(max = 255) String businessName,
+        @NotBlank @Size(max = 100) String representativeName,
+        @NotNull @PastOrPresent LocalDate openingDate
+) {
+    @JsonIgnore
+    @AssertTrue(message = PasswordPolicy.LENGTH_MESSAGE)
+    public boolean isPasswordLengthValid() {
+        return PasswordPolicy.hasValidLength(password);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = PasswordPolicy.COMPOSITION_MESSAGE)
+    public boolean isPasswordCompositionValid() {
+        return PasswordPolicy.hasValidComposition(password);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = PasswordPolicy.BCRYPT_LIMIT_MESSAGE)
+    public boolean isPasswordWithinBcryptLimit() {
+        return PasswordPolicy.isWithinBcryptLimit(password);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "비밀번호와 비밀번호 확인이 일치하지 않습니다.")
+    public boolean isPasswordConfirmed() {
+        return password == null || passwordConfirmation == null || password.equals(passwordConfirmation);
+    }
+
+    @Override
+    public String toString() {
+        return "OwnerSignupRequest";
+    }
+
+    public enum RegistrationType {
+        BUSINESS, UNIQUE_NUMBER
+    }
+}
