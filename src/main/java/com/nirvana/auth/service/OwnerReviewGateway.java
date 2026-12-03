@@ -9,6 +9,6 @@ public interface OwnerReviewGateway {
     UUID submit(Submission submission);
 
     record Submission(String operatorUuid, String registrationType, String registrationNumber,
-                      String businessName, String representativeName, LocalDate openingDate) {
+                      String businessName, String representativeName, LocalDate openingDate, UUID certificateMediaUuid) {
     }
 }

@@ -23,7 +23,7 @@ public class OwnerSignupController implements OwnerSignupApi {
     public ApiResponse<OwnerSignupService.Result> signup(@Valid @RequestBody OwnerSignupRequest request) {
         var command = new OwnerSignupService.Command(request.email(), request.password(), request.registrationType().name(),
                 request.registrationNumber(), request.businessName(), request.representativeName(),
-                request.openingDate());
+                request.openingDate(), request.certificateMediaUuid());
         return ApiResponse.ok(signup.signup(command));
     }
 }

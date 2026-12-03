@@ -17,7 +17,8 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final String BODY = """
             {"email":"owner@example.invalid","password":"Example123","passwordConfirmation":"Example123",
              "registrationType":"UNIQUE_NUMBER","registrationNumber":"1234567890","businessName":"사찰",
-             "representativeName":"대표자","openingDate":"2020-01-01"}
+             "representativeName":"대표자","openingDate":"2020-01-01",
+             "certificateMediaUuid":"e0915919-e154-47ca-ad45-533d6ac7310e"}
             """;
 
     @Test
@@ -32,6 +33,15 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
                 .andExpect(jsonPath("$.data.approvalRequestUuid").value(reviewUuid.toString()))
                 .andExpect(jsonPath("$.data.status").value("PENDING_APPROVAL"))
                 .andDo(document("auth/owner-signup/accepted"));
+    }
+
+    @Test
+    void requiresEvidence() throws Exception {
+        submit(PATH, BODY.replace("\"certificateMediaUuid\":\"e0915919-e154-47ca-ad45-533d6ac7310e\"",
+                        "\"certificateMediaUuid\":null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("certificateMediaUuid"));
+        verifyNoInteractions(ownerSignup);
     }
 
     @Test

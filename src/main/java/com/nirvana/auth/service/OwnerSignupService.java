@@ -29,7 +29,7 @@ public class OwnerSignupService {
                 .orElseGet(() -> createPending(email, command.password()));
         UUID requestUuid = reviews.submit(new OwnerReviewGateway.Submission(account.getUuid(),
                 command.registrationType(), command.registrationNumber(), command.businessName(),
-                command.representativeName(), command.openingDate()));
+                command.representativeName(), command.openingDate(), command.certificateMediaUuid()));
         return new Result(account.getUuid(), requestUuid, account.getStatus());
     }
 
@@ -51,7 +51,7 @@ public class OwnerSignupService {
     }
 
     public record Command(String email, String password, String registrationType, String registrationNumber,
-                          String businessName, String representativeName, LocalDate openingDate) {
+                          String businessName, String representativeName, LocalDate openingDate, UUID certificateMediaUuid) {
         @Override
         public String toString() {
             return "OwnerSignupCommand";

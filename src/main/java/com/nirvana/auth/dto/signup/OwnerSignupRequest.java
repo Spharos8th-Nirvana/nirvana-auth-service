@@ -10,16 +10,18 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record OwnerSignupRequest(
         @NotBlank @Email @Size(max = 255) String email,
         @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String password,
         @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String passwordConfirmation,
         @NotNull RegistrationType registrationType,
-        @NotBlank @Size(max = 32) String registrationNumber,
-        @NotBlank @Size(max = 255) String businessName,
+        @NotBlank @Size(max = 20) String registrationNumber,
+        @NotBlank @Size(max = 150) String businessName,
         @NotBlank @Size(max = 100) String representativeName,
-        @NotNull @PastOrPresent LocalDate openingDate
+        @NotNull @PastOrPresent LocalDate openingDate,
+        @NotNull UUID certificateMediaUuid
 ) {
     @JsonIgnore
     @AssertTrue(message = PasswordPolicy.LENGTH_MESSAGE)

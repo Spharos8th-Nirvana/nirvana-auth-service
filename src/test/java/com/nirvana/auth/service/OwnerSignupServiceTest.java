@@ -27,7 +27,7 @@ class OwnerSignupServiceTest {
     private final OwnerReviewGateway reviews = mock(OwnerReviewGateway.class);
     private final OwnerSignupService service = new OwnerSignupService(accounts, passwords, reviews);
     private final OwnerSignupService.Command command = new OwnerSignupService.Command(
-            EMAIL, PASSWORD, "UNIQUE_NUMBER", "1234567890", "사찰", "대표자", LocalDate.of(2020, 1, 1));
+            EMAIL, PASSWORD, "UNIQUE_NUMBER", "1234567890", "사찰", "대표자", LocalDate.of(2020, 1, 1), UUID.randomUUID());
 
     @Test
     void storesPendingAccountAndReturnsTempleReviewId() {
@@ -44,7 +44,7 @@ class OwnerSignupServiceTest {
         assertThat(result.approvalRequestUuid()).isEqualTo(reviewUuid);
         verify(reviews).submit(new OwnerReviewGateway.Submission(result.operatorUuid(), command.registrationType(),
                 command.registrationNumber(), command.businessName(), command.representativeName(),
-                command.openingDate()));
+                command.openingDate(), command.certificateMediaUuid()));
     }
 
     @Test
