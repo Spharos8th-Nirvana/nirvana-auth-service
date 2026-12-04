@@ -1,6 +1,7 @@
 package com.nirvana.auth.repository;
 
 import com.nirvana.auth.domain.UserAccount;
+import java.time.LocalDateTime;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,6 +20,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     Optional<UserAccount> findByEmailActive(String email);
 
     boolean existsByEmailActive(String email);
+
+    long countByStatusAndRequiredTermsAgreedAtBefore(UserAccount.Status status, LocalDateTime cutoff);
 
     @Modifying
     @Query("update UserAccount a set a.status = :next where a.uuid = :uuid and a.status = :current")
