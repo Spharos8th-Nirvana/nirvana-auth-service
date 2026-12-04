@@ -2,7 +2,10 @@ package com.nirvana.auth.repository;
 
 import com.nirvana.auth.domain.UserAccount;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -32,4 +35,17 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select a from UserAccount a where a.emailActive = :email")
     Optional<UserAccount> findByEmailActiveForSession(@Param("email") String email);
+
+    @Query("""
+            select a.uuid from UserAccount a
+            where a.status = :status and a.withdrawalRequestedAt <= :cutoff and a.uuid > :after
+            order by a.uuid
+            """)
+    List<String> findWithdrawalCandidates(UserAccount.Status status, LocalDateTime cutoff, String after, Pageable page);
+
+    @Modifying
+    @Query(value = """
+            delete from userSocialAccounts where userId = (select id from userAccounts where uuid = :uuid)
+            """, nativeQuery = true)
+    int deleteSocialAccounts(@Param("uuid") String uuid);
 }
