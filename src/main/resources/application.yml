@@ -140,9 +140,9 @@ management:
   health:
     # 서버에 아직 Redis·메일 연결이 없음 → 배포 확인(health)에서만 제외. 연결되면 삭제
     redis:
-      enabled: false
+      enabled: true
     mail:
-      enabled: false
+      enabled: true
 
 server:
   forward-headers-strategy: framework   # Gateway·프록시가 붙인 X-Forwarded-* 헤더로 원래 주소·프로토콜을 판단
