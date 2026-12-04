@@ -117,7 +117,9 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 
 | 환경변수 | 값 |
 | --- | --- |
-| `INTERNAL_TOKEN_SECRET` | 모든 서비스가 함께 쓰는 내부 인증 시크릿(32자 이상). Gateway·다른 서비스와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+| `INTERNAL_TOKEN_SECRET` | Gateway → 서비스 요청을 인증하는 공유 시크릿(32자 이상). Gateway와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+
+서비스 → 서비스 호출(`/internal/**`)은 인증하지 않으므로 토큰 없이 호출합니다. 내부망에서만 열리고, Gateway가 외부에서 오는 `/internal/**` 요청을 막는 것으로 보호합니다.
 
 값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 32자보다 짧으면 기동하지 않습니다.
 

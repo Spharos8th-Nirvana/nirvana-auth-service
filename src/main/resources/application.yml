@@ -16,8 +16,8 @@ auth:
     private-key: ${AUTH_JWT_PRIVATE_KEY:}             # 서명 개인키(PKCS#8 PEM, 한 줄이면 줄바꿈을 \n으로). 없으면 기동 실패
     access-token-ttl: ${AUTH_JWT_ACCESS_TOKEN_TTL:15m} # Access Token 수명
 
-  # Gateway·다른 서비스가 X-Internal-Token 헤더로 보내는 공유 시크릿 (결정 34)
-  # 모든 서비스가 같은 값(32자 이상). 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401, 32자 미만이면 기동 실패
+  # Gateway가 X-Internal-Token 헤더로 보내는 공유 시크릿 (결정 34). 서비스 간 /internal/** 호출에는 쓰지 않는다
+  # Gateway와 같은 값(32자 이상). 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401, 32자 미만이면 기동 실패
   internal-token:
     secret: ${INTERNAL_TOKEN_SECRET:}
 
