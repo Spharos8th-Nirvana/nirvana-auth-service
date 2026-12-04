@@ -195,3 +195,11 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 - `./gradlew restDocs` 또는 Windows에서 `.\gradlew.bat restDocs`를 실행하면 테스트를 거쳐 `build/docs/auth-api.md`를 생성합니다. 요청·응답 예시는 테스트 입력만 사용합니다.
 
 로컬 Redis를 띄운 뒤 환경변수 AUTH_TEST_REDIS_PORT에 그 포트를 지정하고 Gradle uild를 실행하면 Redis 가입 인증 통합 테스트도 실행됩니다.
+
+## 회원 최종 탈퇴
+
+최종 탈퇴 배치는 기본 비활성입니다. Booking과 Member의 내부 API 계약 및 배포를 확인한 후
+`AUTH_WITHDRAWAL_COMPLETION_ENABLED=true`, `AUTH_WITHDRAWAL_BOOKING_URL`(경로에 `{userUuid}` 포함),
+`AUTH_WITHDRAWAL_MEMBER_BASE_URL`을 설정합니다. Booking 응답의 제안 계약은 `success: true` 및
+`data.eligible: true`입니다. Member는 익명화 완료 시 `DELETE /internal/profiles/{userUuid}`에 `204`를 응답하며,
+`404 PROFILE_NOT_FOUND`도 완료로 처리합니다. 익명화 요청은 재시도할 수 있어야 합니다.

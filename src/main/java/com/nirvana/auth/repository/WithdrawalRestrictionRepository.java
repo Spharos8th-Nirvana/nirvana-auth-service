@@ -2,6 +2,7 @@ package com.nirvana.auth.repository;
 
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -25,6 +26,14 @@ public class WithdrawalRestrictionRepository {
     public boolean clear(String uuid) {
         try {
             return Boolean.TRUE.equals(redis.delete(KEY_PREFIX + uuid));
+        } catch (DataAccessException exception) {
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, exception);
+        }
+    }
+
+    public void blockWithdrawnAccount(String uuid, Duration ttl) {
+        try {
+            redis.opsForValue().set("auth:blocked-account:" + uuid, "1", ttl);
         } catch (DataAccessException exception) {
             throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, exception);
         }

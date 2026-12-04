@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class WithdrawalService {
-    private static final int GRACE_PERIOD_DAYS = 7;
+    static final int GRACE_PERIOD_DAYS = 7;
 
     private final UserAccountRepository accounts;
     private final WithdrawalRestrictionRepository restrictions;

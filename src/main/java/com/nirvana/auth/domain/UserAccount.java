@@ -32,7 +32,7 @@ public class UserAccount {
     private String uuid;
 
     @Getter
-    @Column(nullable = false)
+    @Column
     private String email;
 
     @Column(name = "password")
@@ -62,6 +62,8 @@ public class UserAccount {
 
     @Getter
     private LocalDateTime withdrawalRequestedAt;
+
+    private LocalDateTime withdrawnAt;
 
     @Column(insertable = false, updatable = false, length = 255)
     private String emailActive;
@@ -106,6 +108,15 @@ public class UserAccount {
     public void cancelWithdrawal() {
         status = Status.ACTIVE;
         withdrawalRequestedAt = null;
+    }
+
+    public void completeWithdrawal(LocalDateTime now) {
+        withdrawnAt = Objects.requireNonNull(now, "now");
+        status = Status.WITHDRAWN;
+        email = null;
+        passwordHash = null;
+        phone = "";
+        gender = null;
     }
 
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */
