@@ -112,6 +112,24 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - `role`(`ADMIN`·`SUPER_ADMIN`)은 토큰에 넣지 않습니다. 지금은 두 역할의 권한 차이가 없습니다.
 - 관리자 계정은 배포 때 SQL로 넣으며 생성 API는 없습니다.
 
+### 배포 시 관리자 계정 시드
+
+1. 배포 담당자가 관리자 이메일, 표시 이름, 역할을 정합니다. 최초 관리자에 `SUPER_ADMIN`을 지정할 수 있습니다.
+2. 배포 환경에서 사용할 초기 비밀번호의 BCrypt 해시를 신뢰할 수 있는 로컬 도구에서 생성합니다. 로그인에는 해시를 만들 때 사용한 원래 비밀번호를 입력합니다.
+3. Auth 스키마 초기화 후 쓰기 권한이 있는 MySQL 세션에서 아래 변수의 예시 값을 교체합니다. 같은 세션에서 [`ops/sql/seed-admin.sql`](ops/sql/seed-admin.sql)의 내용을 실행합니다. 실제 해시와 초기 비밀번호는 저장소에 커밋하지 않습니다.
+
+```sql
+SET @admin_email = 'admin@example.invalid';
+SET @admin_name = '관리자 표시 이름';
+SET @admin_password_hash = '<로컬에서 생성한 BCrypt 해시>';
+SET @admin_role = 'SUPER_ADMIN';
+```
+
+- `CREATED`는 신규 ACTIVE 계정 생성 성공입니다.
+- `ALREADY_EXISTS`는 해당 이메일이 이미 등록돼 있다는 뜻입니다. 비밀번호, 역할, 상태와 삭제 여부가 기존 그대로인지 확인하려면 `admins`에서 해당 행을 조회합니다. 기존 계정 변경은 별도 절차로 합니다.
+- `INVALID_INPUT` 또는 `NOT_CREATED`면 발급 상태와 입력값을 확인합니다. 시드 실행 결과는 계정과 해시를 노출하지 않습니다.
+- 발급 후 `POST /api/v1/auth/admins/login`을 호출해 응답의 `accountType`이 `ADMIN`인지 확인합니다.
+
 ## 토큰 재발급·로그아웃
 
 | 요청 | JSON 본문 | 응답 |
