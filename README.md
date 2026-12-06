@@ -116,6 +116,18 @@ Temple 계약 제안은 다음과 같습니다.
 - Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
 - 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
+### 직원 계정
+
+OWNER의 직원 관리 공개 API는 Member가 가지고, Auth는 운영자 로그인 계정만 다룹니다(AUTH-65~70). 서비스 간 `/internal/**` 호출은 토큰 없이 부릅니다.
+
+- `POST /internal/operators/staff`: Member가 `{"email", "password"}`와 `Idempotency-Key` 헤더(100자 이하)로 호출합니다. 바로 로그인할 수 있는 `ACTIVE` 계정을 만들고 `201`과 `operatorUuid`, `status`를 반환합니다.
+  - 같은 키로 다시 보내면 처음 만든 계정을 돌려줍니다. 키는 Redis `auth:staff-creation:{key}`에 24시간 보관합니다.
+  - 다른 운영자 계정의 이메일이면 `409 EMAIL_ALREADY_USED`, 같은 키에 다른 이메일이면 `409 IDEMPOTENCY_KEY_REUSED`입니다.
+- `DELETE /internal/operators/staff/{operatorUuid}`: 계정을 Hard Delete하고 모든 세션을 끊은 뒤 `204`를 반환합니다. 이미 없으면 `404 OPERATOR_NOT_FOUND`이고, Member는 삭제 완료로 처리합니다.
+- `PUT /api/v1/auth/operators/staff/{operatorUuid}/password`: OWNER가 `{"newPassword"}`로 호출합니다. Member `GET /internal/operators/{operatorUuid}/membership`으로 호출자가 OWNER이고 대상이 같은 사찰의 OWNER 아닌 직원인지 확인합니다. 비밀번호를 바꾸고 그 직원의 세션을 모두 끊은 뒤 `204`를 반환합니다.
+  - 권한이 없으면 `403 FORBIDDEN`, 직원 계정이 없으면 `404 OPERATOR_NOT_FOUND`, Member를 부를 수 없으면 `503 SERVICE_UNAVAILABLE`입니다.
+  - Member 주소는 `AUTH_MEMBER_BASE_URL`(예: `http://member-service:8082`)로 설정합니다. 비어 있으면 이 API는 `503`입니다.
+
 ## 관리자 로그인
 
 `POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.

@@ -25,6 +25,11 @@ auth:
   internal-token:
     secret: ${INTERNAL_TOKEN_SECRET:}
 
+  # Member 내부 API 주소. 직원 비밀번호 초기화 때 운영자 소속을 조회한다(AUTH-70). 토큰은 보내지 않는다(결정 34)
+  # 비어 있으면 기동은 하지만 직원 비밀번호 초기화는 503
+  member:
+    base-url: ${AUTH_MEMBER_BASE_URL:}
+
   # 로그인 세션(sid)·Refresh Token. Redis에 저장한다
   session:
     refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:14d}  # Refresh Token 하나의 수명. 재발급할 때마다 새로 14일
