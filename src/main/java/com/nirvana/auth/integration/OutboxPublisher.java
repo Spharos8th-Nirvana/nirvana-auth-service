@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "auth.outbox", name = "publishing-enabled", matchIfMissing = true)
 @EnableScheduling
+@Slf4j
 class OutboxPublisher {
     private static final int BATCH_SIZE = 20;
     private final OutboxEventRepository outbox;
@@ -66,7 +68,11 @@ class OutboxPublisher {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Outbox publishing interrupted", exception);
         } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-            event.scheduleRetry(LocalDateTime.now(ZoneOffset.UTC), exception.getClass().getSimpleName());
+            String errorType = exception.getClass().getSimpleName();
+            if (event.recordPublishFailure(LocalDateTime.now(ZoneOffset.UTC), errorType)) {
+                log.error("Outbox publishing exhausted retries: eventId={}, topic={}, errorType={}",
+                        event.getEventId(), topic, errorType);
+            }
             return false;
         }
         event.markPublished(LocalDateTime.now(ZoneOffset.UTC));

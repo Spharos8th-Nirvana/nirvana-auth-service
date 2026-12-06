@@ -19,11 +19,13 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "outboxEvents")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OutboxEvent {
+    private static final int MAX_RETRIES = 10;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false, updatable = false, length = 36)
+    @Getter
     private String eventId;
 
     @Column(nullable = false, updatable = false, length = 50)
@@ -77,11 +79,16 @@ public class OutboxEvent {
         lastError = null;
     }
 
-    public void scheduleRetry(LocalDateTime now, String errorType) {
+    public boolean recordPublishFailure(LocalDateTime now, String errorType) {
         attemptCount++;
+        lastError = errorType;
+        if (attemptCount > MAX_RETRIES) {
+            status = Status.FAILED;
+            return true;
+        }
         long delaySeconds = Math.min(300, 1L << Math.min(attemptCount, 9));
         nextAttemptAt = now.plusSeconds(delaySeconds);
-        lastError = errorType;
+        return false;
     }
 
     private enum Status {
