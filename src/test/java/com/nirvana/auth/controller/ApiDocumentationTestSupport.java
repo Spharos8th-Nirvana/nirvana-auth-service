@@ -17,6 +17,7 @@ import com.nirvana.auth.service.PasswordResetService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
+import com.nirvana.auth.service.StaffAccountService;
 import com.nirvana.auth.service.UserAccountService;
 import com.nirvana.auth.service.WithdrawalService;
 import com.nirvana.auth.support.TestInternalTokens;
@@ -97,6 +98,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected EmailChangeService emailChange;
+
+    @MockitoBean
+    protected StaffAccountService staffAccounts;
 
     @MockitoSpyBean
     protected SignupService signup;

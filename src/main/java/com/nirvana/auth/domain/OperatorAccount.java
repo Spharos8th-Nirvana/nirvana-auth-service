@@ -1,5 +1,6 @@
 package com.nirvana.auth.domain;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -42,12 +43,29 @@ public class OperatorAccount {
     private Status status;
 
     public static OperatorAccount pendingApproval(String email, String passwordHash) {
+        return create(UUID.randomUUID().toString(), email, passwordHash, Status.PENDING_APPROVAL);
+    }
+
+    /**
+     * OWNER가 만드는 직원 계정 (AUTH-65·66). 심사 없이 바로 로그인할 수 있다(AUTH-67).
+     * uuid는 멱등 재시도에서 같은 계정을 알아보도록 호출한 쪽이 정한다.
+     */
+    public static OperatorAccount staff(String uuid, String email, String passwordHash) {
+        return create(Objects.requireNonNull(uuid, "uuid"), email, passwordHash, Status.ACTIVE);
+    }
+
+    private static OperatorAccount create(String uuid, String email, String passwordHash, Status status) {
         var account = new OperatorAccount();
-        account.uuid = UUID.randomUUID().toString();
-        account.email = email;
-        account.passwordHash = passwordHash;
-        account.status = Status.PENDING_APPROVAL;
+        account.uuid = uuid;
+        account.email = Objects.requireNonNull(email, "email");
+        account.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+        account.status = status;
         return account;
+    }
+
+    /** 새 비밀번호 해시로 바꾼다. 권한 확인과 정책 검증은 호출한 쪽이 한다. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
     }
 
     /** 로그인 비밀번호 해시. 운영자는 항상 비밀번호가 있지만 공통 로그인 흐름에 맞춰 Optional로 준다. */
