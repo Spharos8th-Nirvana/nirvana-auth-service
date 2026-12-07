@@ -23,6 +23,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     boolean existsByEmailActive(String email);
 
+    long countByStatusAndRequiredTermsAgreedAtBefore(UserAccount.Status status, LocalDateTime cutoff);
+
     @Modifying
     @Query("update UserAccount a set a.status = :next where a.uuid = :uuid and a.status = :current")
     int updateStatus(@Param("uuid") String uuid, @Param("current") UserAccount.Status current,
