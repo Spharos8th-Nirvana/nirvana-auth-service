@@ -6,15 +6,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nirvana.auth.service.AdminLoginService;
+import com.nirvana.auth.service.EmailChangeService;
 import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
 import com.nirvana.auth.service.OperatorLoginService;
+import com.nirvana.auth.service.OwnerSignupService;
+import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.PasswordChangeService;
 import com.nirvana.auth.service.PasswordResetService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
+import com.nirvana.auth.service.WithdrawalService;
 import com.nirvana.auth.support.TestInternalTokens;
 import com.nirvana.auth.support.TestJwtKeys;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +74,12 @@ abstract class ApiDocumentationTestSupport {
     protected OperatorLoginService operatorLogin;
 
     @MockitoBean
+    protected OwnerSignupService ownerSignup;
+
+    @MockitoBean
+    protected OwnerReviewResultService ownerReviewResults;
+
+    @MockitoBean
     protected AdminLoginService adminLogin;
 
     @MockitoBean
@@ -80,6 +90,12 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected PasswordResetService passwordReset;
+
+    @MockitoBean
+    protected WithdrawalService withdrawals;
+
+    @MockitoBean
+    protected EmailChangeService emailChange;
 
     @MockitoSpyBean
     protected SignupService signup;

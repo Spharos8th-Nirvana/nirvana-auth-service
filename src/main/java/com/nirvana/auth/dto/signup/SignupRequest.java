@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nirvana.auth.dto.PasswordPolicy;
+import com.nirvana.auth.dto.PhoneNumberPolicy;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -22,7 +23,7 @@ public record SignupRequest(
         String password,
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotBlank String passwordConfirmation,
         @NotBlank @Size(max = 100) String name,
-        @NotBlank @Size(max = 20) @Pattern(regexp = "\\+?[0-9]+", message = "휴대전화 번호는 숫자만 입력해주세요.") String phone,
+        @NotBlank @Pattern(regexp = PhoneNumberPolicy.PATTERN, message = PhoneNumberPolicy.MESSAGE) String phone,
         Gender gender,
         @Pattern(regexp = "[a-zA-Z]{2}", message = "국가 코드는 영문 2자리로 입력해주세요.") String countryCode,
         @NotNull(message = "필수 약관 동의 여부를 입력해주세요.")

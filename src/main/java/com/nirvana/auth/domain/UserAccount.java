@@ -60,6 +60,11 @@ public class UserAccount {
     @Column(nullable = false)
     private LocalDateTime requiredTermsAgreedAt;
 
+    @Getter
+    private LocalDateTime withdrawalRequestedAt;
+
+    private LocalDateTime withdrawnAt;
+
     @Column(insertable = false, updatable = false, length = 255)
     private String emailActive;
 
@@ -93,6 +98,37 @@ public class UserAccount {
     public void changeContact(String phone, Gender gender) {
         this.phone = Objects.requireNonNull(phone, "phone");
         this.gender = gender;
+    }
+
+    public void requestWithdrawal(LocalDateTime requestedAt) {
+        status = Status.WITHDRAWN_PENDING;
+        withdrawalRequestedAt = Objects.requireNonNull(requestedAt, "requestedAt");
+    }
+
+    public void cancelWithdrawal() {
+        status = Status.ACTIVE;
+        withdrawalRequestedAt = null;
+    }
+
+    public void changeEmail(String email) {
+        this.email = Objects.requireNonNull(email, "email");
+    }
+
+    /**
+     * 탈퇴 완료(AUTH-81~83). UUID와 상태는 남겨 예약·결제 내역과 연결하고 개인정보는 지운다.
+     * email은 NOT NULL이라 개인정보가 없는 고유값으로 덮어쓴다. WITHDRAWN이면 emailActive가 NULL이 되어 원래 이메일로 재가입할 수 있다(AUTH-85).
+     */
+    public void completeWithdrawal(LocalDateTime now) {
+        withdrawnAt = Objects.requireNonNull(now, "now");
+        status = Status.WITHDRAWN;
+        email = anonymizedEmail(uuid);
+        passwordHash = null;
+        phone = "";
+        gender = null;
+    }
+
+    static String anonymizedEmail(String uuid) {
+        return "withdrawn-" + uuid + "@invalid.nirvana";
     }
 
     /** 로그인 비밀번호 해시. 소셜 전용 계정은 비어 있다. */

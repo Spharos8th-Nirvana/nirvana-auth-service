@@ -101,7 +101,20 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`, 수동 심사 중인 `PENDING_APPROVAL` 계정은 `403 ACCOUNT_PENDING_APPROVAL`입니다.
 - 이메일이 없거나 비밀번호가 틀리면 상태와 관계없이 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원 로그인과 같고, 횟수는 따로 셉니다.
 - 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
-- 운영자 계정을 만드는 API는 아직 없습니다. 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 행을 직접 넣습니다.
+- OWNER 가입 접수는 아래 Temple 연동 설정이 필요합니다. 로그인만 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 테스트 행을 넣습니다.
+
+### OWNER 수동 심사 접수
+
+`POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(최대 20자), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
+
+Temple 계약 제안은 다음과 같습니다.
+
+- `auth.owner-review.url`은 Temple의 내부 심사 접수 URL입니다. `auth.owner-review.service-token`은 내부 호출용 토큰입니다. 두 설정이 있어야 Auth가 가입을 처리합니다.
+- Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID이며, 제안된 인증 헤더는 `X-Temple-Service-Token`입니다.
+- Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
+- 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
+- Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
+- 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
 ## 관리자 로그인
 
@@ -136,7 +149,9 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 
 | 환경변수 | 값 |
 | --- | --- |
-| `INTERNAL_TOKEN_SECRET` | 모든 서비스가 함께 쓰는 내부 인증 시크릿(32자 이상). Gateway·다른 서비스와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+| `INTERNAL_TOKEN_SECRET` | Gateway → 서비스 요청을 인증하는 공유 시크릿(32자 이상). Gateway와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+
+서비스 → 서비스 호출(`/internal/**`)은 인증하지 않으므로 토큰 없이 호출합니다. 내부망에서만 열리고, Gateway가 외부에서 오는 `/internal/**` 요청을 막는 것으로 보호합니다.
 
 값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 32자보다 짧으면 기동하지 않습니다.
 
@@ -195,3 +210,11 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 - `./gradlew restDocs` 또는 Windows에서 `.\gradlew.bat restDocs`를 실행하면 테스트를 거쳐 `build/docs/auth-api.md`를 생성합니다. 요청·응답 예시는 테스트 입력만 사용합니다.
 
 로컬 Redis를 띄운 뒤 환경변수 AUTH_TEST_REDIS_PORT에 그 포트를 지정하고 Gradle uild를 실행하면 Redis 가입 인증 통합 테스트도 실행됩니다.
+
+## 회원 최종 탈퇴
+
+최종 탈퇴 배치는 기본 비활성입니다. Booking과 Member의 내부 API 계약 및 배포를 확인한 후
+`AUTH_WITHDRAWAL_COMPLETION_ENABLED=true`, `AUTH_WITHDRAWAL_BOOKING_URL`(경로에 `{userUuid}` 포함),
+`AUTH_WITHDRAWAL_MEMBER_BASE_URL`을 설정합니다. Booking 응답의 제안 계약은 `success: true` 및
+`data.eligible: true`입니다. Member는 익명화 완료 시 `DELETE /internal/profiles/{userUuid}`에 `204`를 응답하며,
+`404 PROFILE_NOT_FOUND`도 완료로 처리합니다. 익명화 요청은 재시도할 수 있어야 합니다.

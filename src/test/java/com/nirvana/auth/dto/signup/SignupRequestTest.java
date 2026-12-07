@@ -1,6 +1,7 @@
 package com.nirvana.auth.dto.signup;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.UUID;
 
@@ -101,6 +102,23 @@ class SignupRequestTest {
                 .containsExactly("passwordCompositionValid");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"01012345678", "0101234567", "0111234567", "0161234567", "0171234567",
+            "0181234567", "01912345678"})
+    void acceptsDomesticMobileNumbers(String phone) {
+        assertThat(FACTORY.getValidator().validate(phoneRequest(phone))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"+821012345678", "821012345678", "010-1234-5678", "010 1234 5678",
+            "0121234567", "0212345678", "010123456", "010123456789", "12345"})
+    void rejectsNonDomesticOrFormattedPhoneNumbers(String phone) {
+        assertThat(FACTORY.getValidator().validate(phoneRequest(phone)))
+                .extracting(violation -> violation.getPropertyPath().toString(), ConstraintViolation::getMessage)
+                .containsExactly(tuple("phone",
+                        "휴대전화 번호는 01X로 시작하는 숫자 10~11자리로 입력해주세요."));
+    }
+
     @Test
     void appliesCountrySpecificNameRules() {
         assertThat(nameRequest("홍길동", "kr").isNameValid()).isTrue();
@@ -114,6 +132,11 @@ class SignupRequestTest {
     private static SignupRequest nameRequest(String name, String countryCode) {
         return new SignupRequest("example@example.invalid", PASSWORD, PASSWORD, name,
                 "01000000000", null, countryCode, true, false, false, UUID.randomUUID());
+    }
+
+    private static SignupRequest phoneRequest(String phone) {
+        return new SignupRequest("example@example.invalid", PASSWORD, PASSWORD, "Example",
+                phone, null, null, true, false, false, UUID.randomUUID());
     }
 
     private static SignupRequest passwordRequest(String password) {
