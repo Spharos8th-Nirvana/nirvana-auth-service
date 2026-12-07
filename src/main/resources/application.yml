@@ -28,8 +28,6 @@ auth:
 
   # Gateway가 X-Internal-Token 헤더로 보내는 공유 시크릿 (결정 34). 서비스 간 /internal/** 호출에는 쓰지 않는다
   # Gateway와 같은 값(32자 이상). 비어 있으면 기동은 하지만 로그인이 필요한 API는 모두 401, 32자 미만이면 기동 실패
-  internal-token:
-    secret: ${INTERNAL_TOKEN_SECRET:}
 
   # 로그인 세션(sid)·Refresh Token. Redis에 저장한다
   session:
