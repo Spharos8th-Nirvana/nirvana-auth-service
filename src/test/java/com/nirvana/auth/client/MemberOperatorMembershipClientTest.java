@@ -2,6 +2,9 @@ package com.nirvana.auth.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
@@ -17,12 +20,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.cloud.client.DefaultServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 
 class MemberOperatorMembershipClientTest {
     private final String operatorUuid = UUID.randomUUID().toString();
     private final String templeUuid = UUID.randomUUID().toString();
     private final AtomicReference<String> requestedPath = new AtomicReference<>();
     private final AtomicReference<String> requestToken = new AtomicReference<>();
+    private final LoadBalancerClient loadBalancer = mock(LoadBalancerClient.class);
     private HttpServer server;
     private MemberOperatorMembershipClient client;
     private int status;
@@ -43,7 +49,7 @@ class MemberOperatorMembershipClientTest {
         });
         server.start();
         client = new MemberOperatorMembershipClient("http://127.0.0.1:" + server.getAddress().getPort(),
-                TestInternalTokens.SECRET);
+                TestInternalTokens.SECRET, loadBalancer);
     }
 
     @AfterEach
@@ -60,6 +66,7 @@ class MemberOperatorMembershipClientTest {
         assertThat(client.find(operatorUuid)).contains(new Membership(operatorUuid, templeUuid, "OWNER"));
         assertThat(requestedPath.get()).isEqualTo("/internal/operators/" + operatorUuid + "/membership");
         assertThat(requestToken.get()).isEqualTo(TestInternalTokens.SECRET);
+        verifyNoInteractions(loadBalancer);
     }
 
     @Test
@@ -83,8 +90,21 @@ class MemberOperatorMembershipClientTest {
     }
 
     @Test
-    void isUnavailableWithoutBaseUrl() {
-        assertUnavailable(new MemberOperatorMembershipClient("", TestInternalTokens.SECRET));
+    void discoversMemberWithoutExplicitAddress() {
+        when(loadBalancer.choose("member-service")).thenReturn(new DefaultServiceInstance(
+                "member-1", "member-service", "127.0.0.1", server.getAddress().getPort(), false));
+        respond(200, """
+                {"success":true,"data":{"operatorUuid":"%s","templeUuid":"%s","role":"OWNER"},"error":null}
+                """.formatted(operatorUuid, templeUuid));
+
+        var discovered = new MemberOperatorMembershipClient("", TestInternalTokens.SECRET, loadBalancer);
+        assertThat(discovered.find(operatorUuid)).contains(new Membership(operatorUuid, templeUuid, "OWNER"));
+        assertThat(requestToken.get()).isEqualTo(TestInternalTokens.SECRET);
+    }
+
+    @Test
+    void isUnavailableWithoutMemberInstance() {
+        assertUnavailable(new MemberOperatorMembershipClient("", TestInternalTokens.SECRET, loadBalancer));
     }
 
     private void respond(int status, String body) {
