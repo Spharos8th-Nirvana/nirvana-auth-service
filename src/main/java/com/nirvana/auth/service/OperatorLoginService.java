@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -31,10 +32,10 @@ public class OperatorLoginService {
     private final PasswordAuthenticator authenticator;
     private final SessionService sessions;
 
-    @Transactional(readOnly = true)
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 10)
     public LoginResult login(LoginCommand command) {
         OperatorAccount account = authenticator.authenticate(TYPE, command.email(), command.password(),
-                accounts::findByEmail, OperatorAccount::getEmail, OperatorAccount::passwordHash);
+                accounts::findByEmailForSession, OperatorAccount::getEmail, OperatorAccount::passwordHash);
         if (BLOCKED.contains(account.getStatus())) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }

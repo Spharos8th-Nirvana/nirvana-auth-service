@@ -17,6 +17,7 @@ import com.nirvana.auth.service.PasswordResetService;
 import com.nirvana.auth.service.SessionService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
+import com.nirvana.auth.service.StaffAccountService;
 import com.nirvana.auth.service.UserAccountService;
 import com.nirvana.auth.service.WithdrawalService;
 import com.nirvana.auth.support.TestInternalTokens;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.MediaType;
 import org.springframework.restdocs.RestDocumentationContextProvider;
 import org.springframework.restdocs.RestDocumentationExtension;
@@ -97,6 +99,9 @@ abstract class ApiDocumentationTestSupport {
     @MockitoBean
     protected EmailChangeService emailChange;
 
+    @MockitoBean
+    protected StaffAccountService staffAccounts;
+
     @MockitoSpyBean
     protected SignupService signup;
 
@@ -111,6 +116,7 @@ abstract class ApiDocumentationTestSupport {
     @BeforeEach
     void setUpMockMvc(RestDocumentationContextProvider restDocumentation) {
         mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("internalAuthFilter", FilterRegistrationBean.class).getFilter())
                 .apply(documentationConfiguration(restDocumentation).snippets()
                         .withTemplateFormat(TemplateFormats.markdown()))
                 .build();

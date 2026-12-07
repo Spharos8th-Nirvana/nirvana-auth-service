@@ -116,6 +116,18 @@ Temple 계약 제안은 다음과 같습니다.
 - Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
 - 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
+### 직원 계정
+
+OWNER의 직원 관리 공개 API는 Member가 가지고, Auth는 운영자 로그인 계정만 다룹니다(AUTH-65~70). 서비스 간 `/internal/**` 호출은 `X-Internal-Token`으로 인증합니다.
+
+- `POST /internal/operators/staff`: Member가 `{"email", "password"}`와 `Idempotency-Key` 헤더(100자 이하)로 호출합니다. 바로 로그인할 수 있는 `ACTIVE` 계정을 만들고 `201`과 `operatorUuid`, `status`를 반환합니다.
+  - 같은 키로 다시 보내면 처음 만든 계정을 돌려줍니다. 키는 Redis `auth:staff-creation:{key}`에 24시간 보관합니다.
+  - 다른 운영자 계정의 이메일이면 `409 EMAIL_ALREADY_USED`, 같은 키에 다른 이메일이면 `409 IDEMPOTENCY_CONFLICT`입니다.
+- `DELETE /internal/operators/staff/{operatorUuid}`: 계정을 Hard Delete하고 모든 세션을 끊은 뒤 `204`를 반환합니다. 이미 없으면 `404 OPERATOR_NOT_FOUND`이고, Member는 삭제 완료로 처리합니다.
+- `PUT /api/v1/auth/operators/staff/{operatorUuid}/password`: OWNER가 `{"newPassword"}`로 호출합니다. Member `GET /internal/operators/{operatorUuid}/membership`으로 호출자가 OWNER이고 대상이 같은 사찰의 OWNER 아닌 직원인지 확인합니다. 비밀번호를 바꾸고 그 직원의 세션을 모두 끊은 뒤 `204`를 반환합니다.
+  - 권한이 없으면 `403 FORBIDDEN`, 직원 계정이 없으면 `404 OPERATOR_NOT_FOUND`, Member를 부를 수 없으면 `503 SERVICE_UNAVAILABLE`입니다.
+  - 기본적으로 Eureka에서 `member-service`를 찾습니다. Eureka 없이 실행하는 로컬에서는 `AUTH_MEMBER_BASE_URL`(예: `http://localhost:8082`)로 주소를 지정할 수 있습니다.
+
 ## 관리자 로그인
 
 `POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.
@@ -139,7 +151,7 @@ Temple 계약 제안은 다음과 같습니다.
 
 프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증(서명·만료·Redis 차단)한 뒤 클라이언트가 보낸 신원·시크릿 헤더를 지우고, `X-User-Id`(계정 UUID), `X-Account-Type`, `X-Internal-Token`(공유 시크릿)을 붙여 Auth로 넘깁니다. 익명 요청에는 세 헤더가 모두 없습니다.
 
-Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간으로 비교하고, 같으면 두 신원 헤더를 그대로 믿습니다.
+Auth는 공통 패키지로 `X-Internal-Token`과 요청자 정보를 검증합니다. 내부 HTTP 호출에도 공통 토큰을 전달합니다.
 
 | 경우 | 응답 |
 | --- | --- |
@@ -149,11 +161,11 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 
 | 환경변수 | 값 |
 | --- | --- |
-| `INTERNAL_TOKEN_SECRET` | Gateway → 서비스 요청을 인증하는 공유 시크릿(32자 이상). Gateway와 같은 값이어야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+| `INTERNAL_TOKEN_SECRET` | Gateway와 서비스 간 요청에 사용하는 공유 시크릿(32자 이상). 호출하는 서비스와 받는 서비스의 값이 같아야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
 
-서비스 → 서비스 호출(`/internal/**`)은 인증하지 않으므로 토큰 없이 호출합니다. 내부망에서만 열리고, Gateway가 외부에서 오는 `/internal/**` 요청을 막는 것으로 보호합니다.
+서비스 간 `/internal/**` 호출은 내부망에서만 허용하며, `X-Internal-Token`으로 인증합니다.
 
-값이 없어도 Auth는 기동하지만 경고 로그를 남기고 로그인이 필요한 API는 모두 401입니다. 32자보다 짧으면 기동하지 않습니다.
+Auth가 기동하려면 32자 이상의 시크릿이 필요합니다.
 
 `GET /api/v1/auth/me`는 `200`과 `data.userUuid`, `email`, `phone`, `gender`, `signupType`, `status`, `requiredTermsAgreedAt`(UTC)을 반환합니다. `gender`는 `MALE`·`FEMALE`이고, 가입할 때 선택하지 않았으면 `null`입니다. 계정이 없거나 탈퇴 완료(`WITHDRAWN`)면 `401 UNAUTHORIZED`입니다.
 
@@ -218,3 +230,9 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 `AUTH_WITHDRAWAL_MEMBER_BASE_URL`을 설정합니다. Booking 응답의 제안 계약은 `success: true` 및
 `data.eligible: true`입니다. Member는 익명화 완료 시 `DELETE /internal/profiles/{userUuid}`에 `204`를 응답하며,
 `404 PROFILE_NOT_FOUND`도 완료로 처리합니다. 익명화 요청은 재시도할 수 있어야 합니다.
+
+## 공통 내부 인증 패키지
+
+Gradle과 Docker 빌드는 `com.nirvana:nirvana-internal-auth-filter:0.1.0`을 GitHub Packages에서 받습니다. Actions의 `NIRVANA_PACKAGES_USER` 변수와 `NIRVANA_PACKAGES_TOKEN` Secret을 사용합니다. 로컬 빌드에서도 같은 이름의 환경변수를 사용합니다.
+
+실행 환경에는 Gateway와 같은 32자 이상의 `INTERNAL_TOKEN_SECRET`을 설정합니다. 서비스 간 `/internal/**` 요청에는 `X-Internal-Token`을 전달합니다.

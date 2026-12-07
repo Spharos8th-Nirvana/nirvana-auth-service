@@ -71,8 +71,8 @@ class MarketingConsentApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void rejectsRequestWithoutGateway() throws Exception {
-        expectError(mvc.perform(get(PATH)), 401, "INVALID_INTERNAL_TOKEN");
-        expectError(mvc.perform(change("{\"emailAllowed\":true}")), 401, "INVALID_INTERNAL_TOKEN");
+        expectError(mvc.perform(get(PATH)), 401, "UNAUTHORIZED");
+        expectError(mvc.perform(change("{\"emailAllowed\":true}")), 401, "UNAUTHORIZED");
         verify(marketingConsents, never()).get(anyString());
         verify(marketingConsents, never()).change(anyString(), any(), any());
     }

@@ -56,7 +56,7 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void documentsRequestWithoutGateway() throws Exception {
-        expectError(mvc.perform(get(ME)), 401, "INVALID_INTERNAL_TOKEN")
+        expectError(mvc.perform(get(ME)), 401, "UNAUTHORIZED")
                 .andDo(document("auth/me/invalid-internal-token"));
         verify(accounts, never()).getMyAccount(anyString());
     }
@@ -70,9 +70,9 @@ class MyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
     @Test
     void rejectsMissingOrMalformedIdentityHeaders() throws Exception {
         expectError(mvc.perform(get(ME).header("X-Internal-Token", TestInternalTokens.SECRET)), 401, "UNAUTHORIZED");
-        expectError(request(TestInternalTokens.SECRET, "not-a-uuid", "USER"), 401, "UNAUTHORIZED");
+        expectError(request(TestInternalTokens.SECRET, "not-a-uuid", "USER"), 401, "INVALID_INTERNAL_TOKEN");
         expectError(mvc.perform(get(ME).header("X-Internal-Token", TestInternalTokens.SECRET)
-                .header("X-User-Id", USER)), 401, "UNAUTHORIZED");
+                .header("X-User-Id", USER)), 401, "INVALID_INTERNAL_TOKEN");
         verify(accounts, never()).getMyAccount(anyString());
     }
 

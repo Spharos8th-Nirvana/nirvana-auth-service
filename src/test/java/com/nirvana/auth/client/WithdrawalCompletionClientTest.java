@@ -40,7 +40,8 @@ class WithdrawalCompletionClientTest {
         });
         server.start();
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
-        client = new WithdrawalCompletionClient(base + "/internal/eligibility/{userUuid}", base);
+        client = new WithdrawalCompletionClient(base + "/internal/eligibility/{userUuid}", base,
+                com.nirvana.auth.support.TestInternalTokens.SECRET);
     }
 
     @AfterEach

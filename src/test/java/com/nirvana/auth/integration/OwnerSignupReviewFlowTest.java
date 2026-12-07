@@ -53,6 +53,7 @@ class OwnerSignupReviewFlowTest {
     @BeforeEach
     void setUpAccountStore() {
         when(accounts.findByEmail(EMAIL)).thenAnswer(call -> Optional.ofNullable(storedAccount));
+        when(accounts.findByEmailForSession(EMAIL)).thenAnswer(call -> Optional.ofNullable(storedAccount));
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> {
             storedAccount = call.getArgument(0);
             return storedAccount;
