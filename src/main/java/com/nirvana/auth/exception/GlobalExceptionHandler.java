@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -20,6 +21,8 @@ import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
 import com.nirvana.auth.dto.signup.SignupRequest;
 import com.nirvana.auth.dto.signup.OwnerSignupRequest;
+import com.nirvana.auth.dto.staff.CreateStaffAccountRequest;
+import com.nirvana.auth.dto.staff.ResetStaffPasswordRequest;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -70,7 +73,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (body == null) {
+        // 프레임워크 기본 본문(없음 또는 ProblemDetail, 예: 경로 변수 타입 오류)을 공통 오류 형식으로 바꾼다.
+        if (body == null || body instanceof ProblemDetail) {
             String traceId = traceId();
             if (status.is5xxServerError()) {
                 log.error("Auth request failed. traceId={}", traceId, exception);
@@ -112,10 +116,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** @AssertTrue 메서드 검증의 필드 이름(예: newPasswordLengthValid)을 요청 JSON 필드 이름으로 바꾼다. */
     private static String inputField(Object target, String field) {
-        if (target instanceof SignupRequest || target instanceof OwnerSignupRequest) {
+        if (target instanceof SignupRequest || target instanceof OwnerSignupRequest
+                || target instanceof CreateStaffAccountRequest) {
             return signupInputField(field);
         }
-        if (target instanceof ChangePasswordRequest) {
+        if (target instanceof ChangePasswordRequest || target instanceof ResetStaffPasswordRequest) {
             return changePasswordInputField(field);
         }
         return field;

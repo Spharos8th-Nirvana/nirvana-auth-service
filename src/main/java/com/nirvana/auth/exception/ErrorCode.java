@@ -25,9 +25,11 @@ public enum ErrorCode {
     ACCOUNT_PENDING_APPROVAL(HttpStatus.FORBIDDEN, "가입 심사가 진행 중인 계정입니다. 승인 후 로그인할 수 있습니다."),
     LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 많습니다. 5분 후 다시 시도해주세요."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),
+    OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "운영자 계정을 찾을 수 없습니다."),
 
     // 서비스 간 호출 코드 (명세 에러 코드 시트 내부). Gateway 우회나 키 설정 오류에서만 난다.
-    INVALID_INTERNAL_TOKEN(HttpStatus.UNAUTHORIZED, "인증이 필요합니다.");
+    INVALID_INTERNAL_TOKEN(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
+    IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "같은 요청 키에 다른 내용이 사용되었습니다.");
 
     private final HttpStatus status;
     private final String message;

@@ -50,7 +50,7 @@ class OperatorLoginServiceTest {
     @Test
     void logsInActiveOperatorWithOperatorAccountType() {
         OperatorAccount account = account(OperatorAccount.Status.ACTIVE);
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account));
+        when(accounts.findByEmailForSession(EMAIL)).thenReturn(Optional.of(account));
 
         LoginResult result = service.login(new LoginCommand("  " + EMAIL + " ", PASSWORD));
 
@@ -64,7 +64,7 @@ class OperatorLoginServiceTest {
 
     @Test
     void wrongPasswordCountsFailureAsOperator() {
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account(OperatorAccount.Status.ACTIVE)));
+        when(accounts.findByEmailForSession(EMAIL)).thenReturn(Optional.of(account(OperatorAccount.Status.ACTIVE)));
 
         expect(ErrorCode.INVALID_CREDENTIALS, "WrongPassword1!");
         verify(attempts).recordFailure(AccountType.OPERATOR, EMAIL);
@@ -73,7 +73,7 @@ class OperatorLoginServiceTest {
 
     @Test
     void unknownEmailIsIndistinguishableAndCounted() {
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(accounts.findByEmailForSession(EMAIL)).thenReturn(Optional.empty());
 
         expect(ErrorCode.INVALID_CREDENTIALS, PASSWORD);
         verify(attempts).recordFailure(AccountType.OPERATOR, EMAIL);
@@ -82,7 +82,7 @@ class OperatorLoginServiceTest {
     @ParameterizedTest
     @EnumSource(value = OperatorAccount.Status.class, names = {"INACTIVE", "SUSPENDED"})
     void blockedOperatorIsRevealedOnlyWithCorrectPassword(OperatorAccount.Status status) {
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account(status)));
+        when(accounts.findByEmailForSession(EMAIL)).thenReturn(Optional.of(account(status)));
 
         expect(ErrorCode.INVALID_CREDENTIALS, "WrongPassword1!");
         expect(ErrorCode.ACCOUNT_SUSPENDED, PASSWORD);
@@ -91,7 +91,7 @@ class OperatorLoginServiceTest {
 
     @Test
     void pendingApprovalOperatorIsRevealedOnlyWithCorrectPassword() {
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account(OperatorAccount.Status.PENDING_APPROVAL)));
+        when(accounts.findByEmailForSession(EMAIL)).thenReturn(Optional.of(account(OperatorAccount.Status.PENDING_APPROVAL)));
 
         expect(ErrorCode.INVALID_CREDENTIALS, "WrongPassword1!");
         expect(ErrorCode.ACCOUNT_PENDING_APPROVAL, PASSWORD);
@@ -103,7 +103,7 @@ class OperatorLoginServiceTest {
         when(attempts.isLocked(AccountType.OPERATOR, EMAIL)).thenReturn(true);
 
         expect(ErrorCode.LOGIN_LOCKED, PASSWORD);
-        verify(accounts, never()).findByEmail(anyString());
+        verify(accounts, never()).findByEmailForSession(anyString());
         verify(attempts, never()).recordFailure(any(), anyString());
     }
 
