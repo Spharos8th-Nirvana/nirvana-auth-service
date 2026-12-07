@@ -14,6 +14,6 @@ public final class TestInternalTokens {
 
     /** @SpringBootTest의 @DynamicPropertySource에서 호출한다. */
     public static void register(DynamicPropertyRegistry registry) {
-        registry.add("auth.internal-token.secret", () -> SECRET);
+        registry.add("INTERNAL_TOKEN_SECRET", () -> SECRET);
     }
 }

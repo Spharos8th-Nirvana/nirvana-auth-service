@@ -44,7 +44,7 @@ class WithdrawalApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void rejectsRequestWithoutGatewayAuthentication() throws Exception {
-        expectError(mvc.perform(post(PATH)), 401, "INVALID_INTERNAL_TOKEN");
+        expectError(mvc.perform(post(PATH)), 401, "UNAUTHORIZED");
         verifyNoInteractions(withdrawals);
     }
 

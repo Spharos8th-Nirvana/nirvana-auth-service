@@ -1,5 +1,7 @@
 package com.nirvana.auth.exception;
 
+import com.nirvana.internalauth.InternalAuthException;
+
 import java.util.UUID;
 
 import org.slf4j.MDC;
@@ -24,6 +26,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(InternalAuthException.class)
+    ResponseEntity<ApiResponse<Void>> handleInternalAuthException(InternalAuthException exception) {
+        ErrorCode code = switch (exception.reason()) {
+            case INVALID_INTERNAL_TOKEN -> ErrorCode.INVALID_INTERNAL_TOKEN;
+            case UNAUTHORIZED -> ErrorCode.UNAUTHORIZED;
+            case FORBIDDEN -> ErrorCode.FORBIDDEN;
+        };
+        return ResponseEntity.status(code.status()).body(body(code, traceId()));
+    }
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {

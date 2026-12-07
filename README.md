@@ -139,7 +139,7 @@ Temple 계약 제안은 다음과 같습니다.
 
 프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증(서명·만료·Redis 차단)한 뒤 클라이언트가 보낸 신원·시크릿 헤더를 지우고, `X-User-Id`(계정 UUID), `X-Account-Type`, `X-Internal-Token`(공유 시크릿)을 붙여 Auth로 넘깁니다. 익명 요청에는 세 헤더가 모두 없습니다.
 
-Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간으로 비교하고, 같으면 두 신원 헤더를 그대로 믿습니다.
+Auth는 공통 패키지로 `X-Internal-Token`과 요청자 정보를 검증합니다. 내부 HTTP 호출에도 공통 토큰을 전달합니다.
 
 | 경우 | 응답 |
 | --- | --- |
@@ -218,3 +218,9 @@ Auth는 `X-Internal-Token`이 설정한 시크릿과 같은지만 상수 시간�
 `AUTH_WITHDRAWAL_MEMBER_BASE_URL`을 설정합니다. Booking 응답의 제안 계약은 `success: true` 및
 `data.eligible: true`입니다. Member는 익명화 완료 시 `DELETE /internal/profiles/{userUuid}`에 `204`를 응답하며,
 `404 PROFILE_NOT_FOUND`도 완료로 처리합니다. 익명화 요청은 재시도할 수 있어야 합니다.
+
+## 공통 내부 인증 패키지
+
+Gradle과 Docker 빌드는 `com.nirvana:nirvana-internal-auth-filter:0.1.0`을 GitHub Packages에서 받습니다. Actions의 `NIRVANA_PACKAGES_USER` 변수와 `NIRVANA_PACKAGES_TOKEN` Secret을 사용합니다. 로컬 빌드에서도 같은 이름의 환경변수를 사용합니다.
+
+실행 환경에는 Gateway와 같은 32자 이상의 `INTERNAL_TOKEN_SECRET`을 설정합니다. 서비스 간 `/internal/**` 요청에는 `X-Internal-Token`을 전달합니다.

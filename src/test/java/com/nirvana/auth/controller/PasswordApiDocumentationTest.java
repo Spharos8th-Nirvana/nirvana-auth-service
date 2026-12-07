@@ -88,7 +88,7 @@ class PasswordApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void rejectsRequestWithoutGateway() throws Exception {
-        expectError(mvc.perform(change(VALID)), 401, "INVALID_INTERNAL_TOKEN");
+        expectError(mvc.perform(change(VALID)), 401, "UNAUTHORIZED");
         verifyNotCalled();
     }
 

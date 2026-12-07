@@ -1,5 +1,7 @@
 package com.nirvana.auth.controller;
 
+import com.nirvana.internalauth.PublicAccess;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +20,7 @@ import com.nirvana.auth.service.SignupService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+@PublicAccess
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/auth/signup/email-verification")

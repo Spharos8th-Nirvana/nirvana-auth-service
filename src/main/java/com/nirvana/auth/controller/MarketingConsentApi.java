@@ -1,6 +1,6 @@
 package com.nirvana.auth.controller;
 
-import com.nirvana.auth.common.web.AuthenticatedUser;
+import com.nirvana.internalauth.CurrentAccount;
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.account.ChangeMarketingConsentRequest;
 import com.nirvana.auth.dto.account.MarketingConsentResponse;
@@ -22,7 +22,7 @@ interface MarketingConsentApi {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "FORBIDDEN (일반 회원이 아님)",
                 content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class)))
     })
-    ApiResponse<MarketingConsentResponse> get(@Parameter(hidden = true) AuthenticatedUser user);
+    ApiResponse<MarketingConsentResponse> get(@Parameter(hidden = true) CurrentAccount user);
 
     @Operation(summary = "마케팅 수신 동의 변경",
             description = "emailAllowed, smsAllowed 중 보낸 항목만 바꿉니다. 둘 다 없으면 400입니다. "
@@ -38,6 +38,6 @@ interface MarketingConsentApi {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "FORBIDDEN (일반 회원이 아님)",
                 content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class)))
     })
-    ApiResponse<MarketingConsentResponse> change(@Parameter(hidden = true) AuthenticatedUser user,
+    ApiResponse<MarketingConsentResponse> change(@Parameter(hidden = true) CurrentAccount user,
                                                  ChangeMarketingConsentRequest request);
 }

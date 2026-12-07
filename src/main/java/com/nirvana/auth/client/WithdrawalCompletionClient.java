@@ -1,5 +1,7 @@
 package com.nirvana.auth.client;
 
+import com.nirvana.internalauth.InternalAuthFilter;
+
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.service.WithdrawalCompletionGateway;
 import java.net.URI;
@@ -21,7 +23,8 @@ class WithdrawalCompletionClient implements WithdrawalCompletionGateway {
     private final String memberUrl;
 
     WithdrawalCompletionClient(@Value("${auth.withdrawal-completion.booking-url}") String bookingUrl,
-                               @Value("${auth.withdrawal-completion.member-base-url}") String memberBaseUrl) {
+                               @Value("${auth.withdrawal-completion.member-base-url}") String memberBaseUrl,
+                               @Value("${INTERNAL_TOKEN_SECRET}") String internalTokenSecret) {
         if (!bookingUrl.contains("{userUuid}") || !isHttpUrl(bookingUrl.replace("{userUuid}", "test"))
                 || !isHttpUrl(memberBaseUrl)) {
             throw new IllegalArgumentException("Withdrawal completion requires absolute Booking and Member URLs");
@@ -31,7 +34,8 @@ class WithdrawalCompletionClient implements WithdrawalCompletionGateway {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
-        this.client = RestClient.builder().requestFactory(factory).build();
+        this.client = RestClient.builder().requestFactory(factory)
+                .defaultHeader(InternalAuthFilter.INTERNAL_TOKEN, internalTokenSecret).build();
     }
 
     @Override

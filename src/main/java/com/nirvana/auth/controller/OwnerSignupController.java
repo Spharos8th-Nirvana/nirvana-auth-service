@@ -1,5 +1,7 @@
 package com.nirvana.auth.controller;
 
+import com.nirvana.internalauth.PublicAccess;
+
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.signup.OwnerSignupRequest;
 import com.nirvana.auth.service.OwnerSignupService;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@PublicAccess
 @RestController
 @RequiredArgsConstructor
 public class OwnerSignupController implements OwnerSignupApi {

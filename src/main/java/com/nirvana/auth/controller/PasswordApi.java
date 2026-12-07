@@ -1,6 +1,6 @@
 package com.nirvana.auth.controller;
 
-import com.nirvana.auth.common.web.AuthenticatedUser;
+import com.nirvana.internalauth.CurrentAccount;
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,5 +28,5 @@ interface PasswordApi {
         @ApiResponse(responseCode = "503", description = "SERVICE_UNAVAILABLE (Redis 장애로 세션을 끊지 못함. 비밀번호도 바뀌지 않음)",
                 content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class)))
     })
-    void changePassword(@Parameter(hidden = true) AuthenticatedUser user, ChangePasswordRequest request);
+    void changePassword(@Parameter(hidden = true) CurrentAccount user, ChangePasswordRequest request);
 }

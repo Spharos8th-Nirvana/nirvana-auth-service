@@ -103,7 +103,7 @@ class MyAccountUpdateApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void rejectsRequestWithoutGateway() throws Exception {
-        expectError(mvc.perform(update("{\"phone\":\"01098765432\"}")), 401, "INVALID_INTERNAL_TOKEN");
+        expectError(mvc.perform(update("{\"phone\":\"01098765432\"}")), 401, "UNAUTHORIZED");
         verify(accounts, never()).updateMyAccount(anyString(), any());
     }
 
