@@ -70,6 +70,16 @@ public class MarketingConsentService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revokeForWithdrawal(UserAccount account, LocalDateTime now) {
+        MarketingConsent consent = consents.findByUserUuidForUpdate(account.getUuid())
+                .orElseGet(() -> consents.saveAndFlush(MarketingConsent.atSignup(account, false, false, now)));
+        if (consent.change(false, false, now)) {
+            consents.saveAndFlush(consent);
+        }
+        appendChanged(account.getUuid(), consent, now);
+    }
+
     private void appendChanged(String userUuid, MarketingConsent consent, LocalDateTime now) {
         var event = EventEnvelope.of(MarketingConsentChanged.TYPE, MarketingConsentChanged.SCHEMA_VERSION,
                 now.toInstant(ZoneOffset.UTC), new MarketingConsentChanged(userUuid, consent.isEmailAllowed(),
