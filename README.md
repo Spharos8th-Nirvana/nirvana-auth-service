@@ -126,7 +126,7 @@ OWNER의 직원 관리 공개 API는 Member가 가지고, Auth는 운영자 로�
 - `DELETE /internal/operators/staff/{operatorUuid}`: 계정을 Hard Delete하고 모든 세션을 끊은 뒤 `204`를 반환합니다. 이미 없으면 `404 OPERATOR_NOT_FOUND`이고, Member는 삭제 완료로 처리합니다.
 - `PUT /api/v1/auth/operators/staff/{operatorUuid}/password`: OWNER가 `{"newPassword"}`로 호출합니다. Member `GET /internal/operators/{operatorUuid}/membership`으로 호출자가 OWNER이고 대상이 같은 사찰의 OWNER 아닌 직원인지 확인합니다. 비밀번호를 바꾸고 그 직원의 세션을 모두 끊은 뒤 `204`를 반환합니다.
   - 권한이 없으면 `403 FORBIDDEN`, 직원 계정이 없으면 `404 OPERATOR_NOT_FOUND`, Member를 부를 수 없으면 `503 SERVICE_UNAVAILABLE`입니다.
-  - Member 주소는 `AUTH_MEMBER_BASE_URL`(예: `http://member-service:8082`)로 설정합니다. 비어 있으면 이 API는 `503`입니다.
+  - 기본적으로 Eureka에서 `member-service`를 찾습니다. Eureka 없이 실행하는 로컬에서는 `AUTH_MEMBER_BASE_URL`(예: `http://localhost:8082`)로 주소를 지정할 수 있습니다.
 
 ## 관리자 로그인
 

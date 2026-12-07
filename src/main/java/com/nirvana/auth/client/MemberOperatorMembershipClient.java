@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -25,28 +26,29 @@ import org.springframework.web.client.RestClientException;
 @Component
 class MemberOperatorMembershipClient implements OperatorMembershipGateway {
     private static final String MEMBERSHIP_NOT_FOUND = "MEMBERSHIP_NOT_FOUND";
+    private static final String MEMBER_SERVICE_ID = "member-service";
 
     private final RestClient client;
-    private final boolean configured;
+    private final LoadBalancerClient loadBalancer;
+    private final String baseUrl;
 
     MemberOperatorMembershipClient(@Value("${auth.member.base-url:}") String baseUrl,
-                                   @Value("${INTERNAL_TOKEN_SECRET}") String internalTokenSecret) {
-        this.configured = !baseUrl.isBlank();
+                                   @Value("${INTERNAL_TOKEN_SECRET}") String internalTokenSecret,
+                                   LoadBalancerClient loadBalancer) {
+        this.baseUrl = baseUrl.strip().replaceFirst("/+$", "");
+        this.loadBalancer = loadBalancer;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
-        this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
+        this.client = RestClient.builder().requestFactory(factory)
                 .defaultHeader(InternalAuthFilter.INTERNAL_TOKEN, internalTokenSecret).build();
     }
 
     @Override
     public Optional<Membership> find(String operatorUuid) {
-        if (!configured) {
-            log.warn("Member membership lookup skipped: auth.member.base-url is not set");
-            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
-        }
         try {
-            var response = client.get().uri("/internal/operators/{operatorUuid}/membership", operatorUuid)
+            var response = client.get().uri(memberBaseUrl() + "/internal/operators/{operatorUuid}/membership",
+                            operatorUuid)
                     .retrieve().body(new ParameterizedTypeReference<ApiResponse<MembershipResponse>>() {});
             if (response == null || !response.success() || response.data() == null
                     || response.data().templeUuid() == null || response.data().role() == null) {
@@ -65,6 +67,18 @@ class MemberOperatorMembershipClient implements OperatorMembershipGateway {
                     exception.getClass().getSimpleName());
             throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, exception);
         }
+    }
+
+    private String memberBaseUrl() {
+        if (!baseUrl.isEmpty()) {
+            return baseUrl;
+        }
+        var instance = loadBalancer.choose(MEMBER_SERVICE_ID);
+        if (instance == null) {
+            log.warn("Member membership lookup unavailable: no instance for {}", MEMBER_SERVICE_ID);
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        return instance.getUri().toString();
     }
 
     private static boolean isMembershipNotFound(HttpClientErrorException exception) {
