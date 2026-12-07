@@ -108,7 +108,8 @@ public class EmailVerificationRedisRepository {
     public enum Purpose {
         SIGNUP("auth:signup"),
         PASSWORD_RESET("auth:password-reset"),
-        EMAIL_CHANGE("auth:email-change");
+        EMAIL_CHANGE("auth:email-change"),
+        OPERATOR_EMAIL_CHANGE("auth:operator-email-change");
 
         private final String keyPrefix;
 
