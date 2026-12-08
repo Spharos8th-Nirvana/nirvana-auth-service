@@ -43,9 +43,9 @@ public class OperatorAccount {
     @Column(nullable = false)
     private Status status;
 
-    /** OWNER는 담당자 이름, 직원은 직원 이름. 직원 이름을 받기 전에 만든 계정 때문에 지금은 NULL을 허용한다. */
+    /** OWNER는 담당자 이름, 직원은 직원 이름 (AUTH-59·66). */
     @Getter
-    @Column(length = 100)
+    @Column(nullable = false, length = 100)
     private String name;
 
     /** OWNER 가입 때 필수 약관에 동의한 시각(AUTH-59). 직원 계정과 동의 절차 도입 전 계정은 NULL. */
