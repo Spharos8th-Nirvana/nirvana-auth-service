@@ -128,6 +128,15 @@ OWNER의 직원 관리 공개 API는 Member가 가지고, Auth는 운영자 로�
   - 권한이 없으면 `403 FORBIDDEN`, 직원 계정이 없으면 `404 OPERATOR_NOT_FOUND`, Member를 부를 수 없으면 `503 SERVICE_UNAVAILABLE`입니다.
   - 기본적으로 Eureka에서 `member-service`를 찾습니다. Eureka 없이 실행하는 로컬에서는 `AUTH_MEMBER_BASE_URL`(예: `http://localhost:8082`)로 주소를 지정할 수 있습니다.
 
+### 운영자 이메일 변경
+
+로그인한 사찰 운영자(OWNER·직원)가 본인 로그인 이메일을 바꿉니다(AUTH-105). 일반 회원 이메일 변경(AUTH-72)과 같은 순서이며, 인증번호·증빙은 Redis `auth:operator-email-change:*`로 회원용과 나눠 씁니다.
+
+- `POST /api/v1/auth/operators/me/email-verification/send`: `{"email"}`. 다른 운영자 계정(본인 현재 이메일 포함)이 쓰는 이메일이면 `409 EMAIL_ALREADY_USED`, 1분 안 재발송은 `429 EMAIL_RESEND_TOO_SOON`입니다.
+- `POST /api/v1/auth/operators/me/email-verification/verify`: `{"email", "code"}`. 맞으면 `200`과 `verificationToken`(이 계정·이 이메일 전용, 30분)을 돌려줍니다.
+- `PATCH /api/v1/auth/operators/me/email`: `{"email", "verificationToken"}`. 중복을 다시 확인해 바꾸고, 요청한 브라우저 세션(`X-Session-Id`)만 남기고 나머지 세션을 끊은 뒤 `200`과 `email`을 돌려줍니다. 세션을 끊지 못하면 이메일도 그대로입니다.
+- 운영자가 아닌 토큰은 `403 FORBIDDEN`, 계정이 없으면 `401 UNAUTHORIZED`입니다.
+
 ## 관리자 로그인
 
 `POST /api/v1/auth/admins/login`에 `{"email", "password"}`를 보내면 같은 형식으로 `200`을 반환하고 `accountType`은 `ADMIN`입니다. `admins`에서 삭제되지 않은(`deletedAt`이 없는) 계정을 이메일로 찾습니다.

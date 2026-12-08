@@ -82,6 +82,11 @@ public class OperatorAccount {
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
     }
 
+    /** 로그인 이메일을 바꾼다 (AUTH-105). 인증·중복 확인은 호출한 쪽이 한다. */
+    public void changeEmail(String email) {
+        this.email = Objects.requireNonNull(email, "email");
+    }
+
     /** 로그인 비밀번호 해시. 운영자는 항상 비밀번호가 있지만 공통 로그인 흐름에 맞춰 Optional로 준다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);
