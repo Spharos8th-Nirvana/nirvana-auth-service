@@ -43,9 +43,9 @@ public class OperatorAccount {
     @Column(nullable = false)
     private Status status;
 
-    /** OWNER는 담당자 이름, 직원은 직원 이름. 직원 이름을 받기 전에 만든 계정 때문에 지금은 NULL을 허용한다. */
+    /** OWNER는 담당자 이름, 직원은 직원 이름 (AUTH-59·66). */
     @Getter
-    @Column(length = 100)
+    @Column(nullable = false, length = 100)
     private String name;
 
     /** OWNER 가입 때 필수 약관에 동의한 시각(AUTH-59). 직원 계정과 동의 절차 도입 전 계정은 NULL. */
@@ -61,11 +61,13 @@ public class OperatorAccount {
     }
 
     /**
-     * OWNER가 만드는 직원 계정 (AUTH-65·66). 심사 없이 바로 로그인할 수 있다(AUTH-67).
+     * OWNER가 만드는 직원 계정 (AUTH-65·66). 심사 없이 바로 로그인할 수 있다(AUTH-67). 약관 동의는 받지 않는다.
      * uuid는 멱등 재시도에서 같은 계정을 알아보도록 호출한 쪽이 정한다.
      */
-    public static OperatorAccount staff(String uuid, String email, String passwordHash) {
-        return create(Objects.requireNonNull(uuid, "uuid"), email, passwordHash, Status.ACTIVE);
+    public static OperatorAccount staff(String uuid, String email, String passwordHash, String name) {
+        var account = create(Objects.requireNonNull(uuid, "uuid"), email, passwordHash, Status.ACTIVE);
+        account.name = Objects.requireNonNull(name, "name");
+        return account;
     }
 
     private static OperatorAccount create(String uuid, String email, String passwordHash, Status status) {

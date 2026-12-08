@@ -14,13 +14,13 @@ import java.util.UUID;
 @Tag(name = "Internal - Staff Account", description = "Member가 호출하는 직원 운영자 계정 내부 API. X-Internal-Token 필요")
 interface StaffAccountApi {
     @Operation(summary = "직원 계정 생성",
-            description = "OWNER의 직원 추가 요청으로 ACTIVE 운영자 계정을 만듭니다(AUTH-65~67). "
+            description = "OWNER의 직원 추가 요청으로 ACTIVE 운영자 계정을 만들고 직원 이름을 저장합니다(AUTH-65~67). "
                     + "같은 Idempotency-Key로 다시 보내면 처음 만든 계정을 돌려줍니다. 키는 24시간 보관합니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공(재시도 포함)",
                 useReturnTypeSchema = true),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
-                description = "VALIDATION_FAILED (이메일 형식, 비밀번호 정책, 멱등 키 길이), INVALID_REQUEST (JSON 오류, 멱등 키 헤더 없음)",
+                description = "VALIDATION_FAILED (이메일 형식, 비밀번호 정책, 이름 형식, 멱등 키 길이), INVALID_REQUEST (JSON 오류, 멱등 키 헤더 없음)",
                 content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class))),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
                 description = "EMAIL_ALREADY_USED (다른 운영자 계정의 이메일), IDEMPOTENCY_CONFLICT (같은 키에 다른 이메일)",

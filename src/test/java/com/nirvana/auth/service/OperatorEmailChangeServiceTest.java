@@ -28,7 +28,7 @@ class OperatorEmailChangeServiceTest {
     private static final String NEW_EMAIL = "new@temple.invalid";
     private static final String SID = "current-session";
     private final String operatorUuid = UUID.randomUUID().toString();
-    private final OperatorAccount account = OperatorAccount.staff(operatorUuid, "old@temple.invalid", "hash");
+    private final OperatorAccount account = OperatorAccount.staff(operatorUuid, "old@temple.invalid", "hash", "김직원");
     private final String key = operatorUuid + ":" + NEW_EMAIL;
     private final UUID token = UUID.randomUUID();
     private final EmailVerificationRedisRepository redis = mock(EmailVerificationRedisRepository.class);
@@ -87,7 +87,7 @@ class OperatorEmailChangeServiceTest {
     void rechecksDuplicateAndKeepsEmailWhenChangeFails() {
         allowChangeTransaction();
         when(accounts.findByEmail(NEW_EMAIL)).thenReturn(Optional.of(OperatorAccount.staff(
-                UUID.randomUUID().toString(), NEW_EMAIL, "hash")));
+                UUID.randomUUID().toString(), NEW_EMAIL, "hash", "김직원")));
 
         assertThatThrownBy(() -> service.change(operatorUuid, SID, NEW_EMAIL, token))
                 .isInstanceOfSatisfying(BusinessException.class,
