@@ -65,7 +65,7 @@ public class StaffAccountService {
 
         OperatorAccount account = accounts.findByEmail(email)
                 .map(existing -> requireReserved(existing, reservation))
-                .orElseGet(() -> save(reservation, command.password()));
+                .orElseGet(() -> save(reservation, command.password(), command.name()));
         return new CreateStaffAccountResult(account.getUuid(), account.getStatus());
     }
 
@@ -115,9 +115,9 @@ public class StaffAccountService {
         });
     }
 
-    private OperatorAccount save(Reservation reservation, String password) {
+    private OperatorAccount save(Reservation reservation, String password, String name) {
         var account = OperatorAccount.staff(reservation.operatorUuid(), reservation.email(),
-                passwordEncoder.encode(password));
+                passwordEncoder.encode(password), name);
         try {
             return accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException exception) {

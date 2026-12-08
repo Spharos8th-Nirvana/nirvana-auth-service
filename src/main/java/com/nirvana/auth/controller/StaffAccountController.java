@@ -29,7 +29,8 @@ public class StaffAccountController implements StaffAccountApi {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CreateStaffAccountResponse> create(@RequestHeader("Idempotency-Key") String idempotencyKey,
                                                           @Valid @RequestBody CreateStaffAccountRequest request) {
-        var command = new CreateStaffAccountCommand(idempotencyKey, request.email(), request.password());
+        var command = new CreateStaffAccountCommand(idempotencyKey, request.email(), request.password(),
+                request.name());
         return ApiResponse.ok(CreateStaffAccountResponse.from(staffAccounts.create(command)));
     }
 
