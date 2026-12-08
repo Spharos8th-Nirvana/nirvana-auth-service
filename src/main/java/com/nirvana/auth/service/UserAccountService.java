@@ -4,6 +4,7 @@ import com.nirvana.auth.domain.OutboxEvent;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.account.AccountDetails;
 import com.nirvana.auth.dto.account.UpdateMyAccountCommand;
+import com.nirvana.auth.dto.event.EventEnvelope;
 import com.nirvana.auth.dto.event.ProfileCreationRequested;
 import com.nirvana.auth.dto.signup.SignupCommand;
 import com.nirvana.auth.dto.signup.SignupResult;
@@ -50,9 +51,10 @@ public class UserAccountService {
         marketingConsents.recordSignup(account, command.emailMarketingAgree(), command.smsMarketingAgree(), now);
 
         String countryCode = command.countryCode() == null ? null : command.countryCode().toUpperCase(Locale.ROOT);
-        var event = new ProfileCreationRequested(UUID.randomUUID().toString(), ProfileCreationRequested.TYPE,
-                account.getUuid(), command.name().strip(), countryCode);
-        outbox.save(new OutboxEvent(event.eventId(), "USER", event.userUuid(), event.eventType(),
+        var event = EventEnvelope.of(ProfileCreationRequested.TYPE, ProfileCreationRequested.SCHEMA_VERSION,
+                now.toInstant(ZoneOffset.UTC),
+                new ProfileCreationRequested(account.getUuid(), command.name().strip(), countryCode));
+        outbox.save(new OutboxEvent(event.eventId(), "USER", account.getUuid(), event.eventType(),
                 json.writeValueAsString(event), now));
         return new SignupResult(account.getUuid(), account.getStatus());
     }

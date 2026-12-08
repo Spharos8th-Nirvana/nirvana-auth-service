@@ -46,7 +46,7 @@ auth:
 
   # 가입 시 DB outbox 테이블에 쌓은 "프로필 생성 요청" 이벤트를 Kafka로 내보내는 설정
   outbox:
-    profile-topic: ${AUTH_USER_TOPIC:nirvana.auth.user}           # 발행할 토픽 (Member가 구독)
+    profile-topic: ${AUTH_PROFILE_CREATION_REQUESTED_TOPIC:nirvana.auth.profile-creation-requested}  # 발행할 토픽 (Member가 구독, 통합본 1번)
     marketing-consent-topic: ${AUTH_MARKETING_CONSENT_TOPIC:nirvana.auth.marketing-consent-changed}  # 마케팅 동의 변경 토픽 (Notification이 구독)
     publish-interval-ms: ${OUTBOX_PUBLISH_INTERVAL_MS:1000}      # outbox를 확인하는 주기(밀리초)
 
