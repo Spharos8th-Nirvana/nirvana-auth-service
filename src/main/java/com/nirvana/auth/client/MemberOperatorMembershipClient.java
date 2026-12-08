@@ -4,7 +4,6 @@ import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.OperatorMembershipGateway;
-import com.nirvana.internalauth.InternalAuthFilter;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,7 +18,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Member GET /internal/operators/{operatorUuid}/membership. 공통 서비스 토큰으로 인증한다.
+ * Member GET /internal/operators/{operatorUuid}/membership. 서비스 간 호출이라 인증 헤더를 붙이지 않는다(결정 34).
  * 404 MEMBERSHIP_NOT_FOUND만 소속 없음으로 보고, 그 밖의 실패는 SERVICE_UNAVAILABLE로 바꾼다.
  */
 @Slf4j
@@ -33,15 +32,13 @@ class MemberOperatorMembershipClient implements OperatorMembershipGateway {
     private final String baseUrl;
 
     MemberOperatorMembershipClient(@Value("${auth.member.base-url:}") String baseUrl,
-                                   @Value("${INTERNAL_TOKEN_SECRET}") String internalTokenSecret,
                                    LoadBalancerClient loadBalancer) {
         this.baseUrl = baseUrl.strip().replaceFirst("/+$", "");
         this.loadBalancer = loadBalancer;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
-        this.client = RestClient.builder().requestFactory(factory)
-                .defaultHeader(InternalAuthFilter.INTERNAL_TOKEN, internalTokenSecret).build();
+        this.client = RestClient.builder().requestFactory(factory).build();
     }
 
     @Override

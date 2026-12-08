@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 
-@Tag(name = "Internal - Staff Account", description = "Member가 호출하는 직원 운영자 계정 내부 API. X-Internal-Token 필요")
+@Tag(name = "Internal - Staff Account", description = "Member가 호출하는 직원 운영자 계정 내부 API. 서비스 간 호출이라 인증하지 않음(결정 34)")
 interface StaffAccountApi {
     @Operation(summary = "직원 계정 생성",
             description = "OWNER의 직원 추가 요청으로 ACTIVE 운영자 계정을 만들고 직원 이름을 저장합니다(AUTH-65~67). "

@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.OperatorMembershipGateway.Membership;
-import com.nirvana.auth.support.TestInternalTokens;
 import com.nirvana.internalauth.InternalAuthFilter;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -49,7 +48,7 @@ class MemberOperatorMembershipClientTest {
         });
         server.start();
         client = new MemberOperatorMembershipClient("http://127.0.0.1:" + server.getAddress().getPort(),
-                TestInternalTokens.SECRET, loadBalancer);
+                loadBalancer);
     }
 
     @AfterEach
@@ -65,7 +64,7 @@ class MemberOperatorMembershipClientTest {
 
         assertThat(client.find(operatorUuid)).contains(new Membership(operatorUuid, templeUuid, "OWNER"));
         assertThat(requestedPath.get()).isEqualTo("/internal/operators/" + operatorUuid + "/membership");
-        assertThat(requestToken.get()).isEqualTo(TestInternalTokens.SECRET);
+        assertThat(requestToken.get()).isNull();
         verifyNoInteractions(loadBalancer);
     }
 
@@ -97,14 +96,14 @@ class MemberOperatorMembershipClientTest {
                 {"success":true,"data":{"operatorUuid":"%s","templeUuid":"%s","role":"OWNER"},"error":null}
                 """.formatted(operatorUuid, templeUuid));
 
-        var discovered = new MemberOperatorMembershipClient("", TestInternalTokens.SECRET, loadBalancer);
+        var discovered = new MemberOperatorMembershipClient("", loadBalancer);
         assertThat(discovered.find(operatorUuid)).contains(new Membership(operatorUuid, templeUuid, "OWNER"));
-        assertThat(requestToken.get()).isEqualTo(TestInternalTokens.SECRET);
+        assertThat(requestToken.get()).isNull();
     }
 
     @Test
     void isUnavailableWithoutMemberInstance() {
-        assertUnavailable(new MemberOperatorMembershipClient("", TestInternalTokens.SECRET, loadBalancer));
+        assertUnavailable(new MemberOperatorMembershipClient("", loadBalancer));
     }
 
     private void respond(int status, String body) {

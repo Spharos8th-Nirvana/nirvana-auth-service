@@ -1,7 +1,5 @@
 package com.nirvana.auth.client;
 
-import com.nirvana.internalauth.InternalAuthFilter;
-
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.service.WithdrawalCompletionGateway;
 import java.net.URI;
@@ -15,6 +13,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+/**
+ * 탈퇴 완료 처리 중 Booking 탈퇴 가능 여부 조회와 Member 프로필 익명화를 호출한다.
+ * 서비스 간 /internal/** 호출이라 인증 헤더를 붙이지 않는다(결정 34).
+ */
 @Component
 @ConditionalOnProperty(prefix = "auth.withdrawal-completion", name = "enabled", havingValue = "true")
 class WithdrawalCompletionClient implements WithdrawalCompletionGateway {
@@ -23,8 +25,7 @@ class WithdrawalCompletionClient implements WithdrawalCompletionGateway {
     private final String memberUrl;
 
     WithdrawalCompletionClient(@Value("${auth.withdrawal-completion.booking-url}") String bookingUrl,
-                               @Value("${auth.withdrawal-completion.member-base-url}") String memberBaseUrl,
-                               @Value("${INTERNAL_TOKEN_SECRET}") String internalTokenSecret) {
+                               @Value("${auth.withdrawal-completion.member-base-url}") String memberBaseUrl) {
         if (!bookingUrl.contains("{userUuid}") || !isHttpUrl(bookingUrl.replace("{userUuid}", "test"))
                 || !isHttpUrl(memberBaseUrl)) {
             throw new IllegalArgumentException("Withdrawal completion requires absolute Booking and Member URLs");
@@ -34,8 +35,7 @@ class WithdrawalCompletionClient implements WithdrawalCompletionGateway {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
-        this.client = RestClient.builder().requestFactory(factory)
-                .defaultHeader(InternalAuthFilter.INTERNAL_TOKEN, internalTokenSecret).build();
+        this.client = RestClient.builder().requestFactory(factory).build();
     }
 
     @Override
