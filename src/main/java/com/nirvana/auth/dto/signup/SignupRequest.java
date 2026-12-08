@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.nirvana.auth.dto.NamePolicy;
 import com.nirvana.auth.dto.PasswordPolicy;
 import com.nirvana.auth.dto.PhoneNumberPolicy;
 
@@ -35,8 +36,6 @@ public record SignupRequest(
 ) {
 
     private static final Set<String> COUNTRY_CODES = Set.of(Locale.getISOCountries());
-    private static final java.util.regex.Pattern INTERNATIONAL_NAME =
-            java.util.regex.Pattern.compile("[\\p{L}\\p{M}'’.-]+(?: +[\\p{L}\\p{M}'’.-]+)*");
     private static final java.util.regex.Pattern HANGUL =
             java.util.regex.Pattern.compile("\\p{IsHangul}");
 
@@ -66,8 +65,7 @@ public record SignupRequest(
         if ("KR".equalsIgnoreCase(countryCode)) {
             return name.matches("[가-힣]+");
         }
-        return INTERNATIONAL_NAME.matcher(name).matches() && name.codePoints().anyMatch(Character::isLetter)
-                && (countryCode == null || !HANGUL.matcher(name).find());
+        return NamePolicy.matchesCommonRule(name) && (countryCode == null || !HANGUL.matcher(name).find());
     }
 
     @JsonIgnore
