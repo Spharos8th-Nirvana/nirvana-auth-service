@@ -74,6 +74,7 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_USER_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.user`이고 파티션 키는 사용자 UUID입니다.
 - `aws`를 포함해 가입을 제공하는 환경에는 Kafka와 Member 연결이 필요합니다. 프로필 완료 리스너는 기본 활성화되며, 전체 가입 흐름을 검증하려면 가입 후 계정이 `ACTIVE`로 전환되는지 확인합니다. `AUTH_PROFILE_COMPLETION_ENABLED=false`는 완료 이벤트 소비가 필요 없는 환경에서 사용합니다.
 - 이벤트에는 `eventId`, `eventType`, `userUuid`, `name`, `countryCode`가 들어갑니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
+- 완료 이벤트(`ProfileCreated`)는 공통 봉투(AUTH-102)로 받습니다. `eventId`는 최상위에서, `userUuid`·`requestEventId`는 `payload`에서 읽고 `schemaVersion`은 1만 받습니다. Member가 봉투로 전환하는 동안에는 `payload`가 없는 이전 평면 형식도 받습니다. 형식이 잘못됐거나 레코드 키가 `userUuid`와 다르면 위치를 로그에 남기고 건너뜁니다.
 - 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
 
 ### 마케팅 수신 동의 이벤트
