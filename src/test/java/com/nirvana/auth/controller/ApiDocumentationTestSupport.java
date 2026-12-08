@@ -7,9 +7,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.nirvana.auth.service.AdminLoginService;
 import com.nirvana.auth.service.EmailChangeService;
+import com.nirvana.auth.service.OperatorEmailChangeService;
 import com.nirvana.auth.service.MarketingConsentService;
 import com.nirvana.auth.service.LoginService;
+import com.nirvana.auth.service.OperatorAccountService;
 import com.nirvana.auth.service.OperatorLoginService;
+import com.nirvana.auth.service.OperatorSignupEmailVerificationService;
 import com.nirvana.auth.service.OwnerSignupService;
 import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.PasswordChangeService;
@@ -70,6 +73,9 @@ abstract class ApiDocumentationTestSupport {
     protected SignupEmailVerificationService verification;
 
     @MockitoBean
+    protected OperatorSignupEmailVerificationService operatorVerification;
+
+    @MockitoBean
     protected LoginService login;
 
     @MockitoBean
@@ -100,7 +106,13 @@ abstract class ApiDocumentationTestSupport {
     protected EmailChangeService emailChange;
 
     @MockitoBean
+    protected OperatorEmailChangeService operatorEmailChange;
+
+    @MockitoBean
     protected StaffAccountService staffAccounts;
+
+    @MockitoBean
+    protected OperatorAccountService operatorAccounts;
 
     @MockitoSpyBean
     protected SignupService signup;

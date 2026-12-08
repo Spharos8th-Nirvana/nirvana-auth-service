@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.nirvana.auth.exception.GlobalExceptionHandler;
+import com.nirvana.auth.service.OperatorSignupEmailVerificationService;
+import com.nirvana.auth.service.OwnerSignupService;
 import com.nirvana.auth.service.SignupEmailVerificationService;
 import com.nirvana.auth.service.SignupService;
 import com.nirvana.auth.service.UserAccountService;
@@ -26,13 +28,17 @@ class SignupEmailVerificationControllerTest {
 
     private static final String PATH = "/api/v1/auth/signup/email-verification/send";
     private static final String EMAIL = "tester@example.invalid";
-    private static final String REQUEST = "{\"email\":\"tester@example.invalid\"}";
+    private static final String REQUEST = "{\"email\":\"tester@example.invalid\",\"accountType\":\"USER\"}";
 
     private final UserAccountService accounts = mock(UserAccountService.class);
     private final SignupEmailVerificationService verification = mock(SignupEmailVerificationService.class);
     private final SignupService signup = new SignupService(verification, accounts);
+    private final OperatorSignupEmailVerificationService operatorVerification =
+            mock(OperatorSignupEmailVerificationService.class);
+    private final OwnerSignupService ownerSignup = mock(OwnerSignupService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-            new SignupEmailVerificationController(verification, signup), new EmailSignupController(signup))
+            new SignupEmailVerificationController(verification, signup, operatorVerification, ownerSignup),
+            new EmailSignupController(signup))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @Test
@@ -43,6 +49,39 @@ class SignupEmailVerificationControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(verification).sendCode(EMAIL);
+    }
+
+    @Test
+    void sendsOperatorCodeWithoutCheckingUserAccounts() throws Exception {
+        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"tester@example.invalid\",\"accountType\":\"OPERATOR\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(ownerSignup).sendEmailCode(EMAIL);
+        verifyNoInteractions(accounts, verification);
+    }
+
+    @Test
+    void verifiesOperatorCodeWithOperatorVerification() throws Exception {
+        var token = java.util.UUID.randomUUID();
+        when(operatorVerification.verifyCode(EMAIL, "123456")).thenReturn(token);
+
+        mvc.perform(post("/api/v1/auth/signup/email-verification/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"tester@example.invalid\",\"code\":\"123456\",\"accountType\":\"OPERATOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verificationToken").value(token.toString()));
+
+        verifyNoInteractions(verification);
+    }
+
+    @Test
+    void rejectsUnknownAccountType() throws Exception {
+        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"tester@example.invalid\",\"accountType\":\"ADMIN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+
+        verifyNoInteractions(accounts, verification, ownerSignup);
     }
 
     @Test
@@ -57,7 +96,7 @@ class SignupEmailVerificationControllerTest {
 
     @Test
     void rejectsInvalidEmailBeforeCheckingAvailability() throws Exception {
-        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"invalid\"}"))
+        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"invalid\",\"accountType\":\"USER\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.details[0].field").value("email"))

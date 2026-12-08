@@ -3,6 +3,8 @@ package com.nirvana.auth.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,10 +29,10 @@ class SignupApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final UUID TOKEN = UUID.fromString("5d6acd75-b9bd-4dbc-850a-247fc5c0b549");
     private static final String ACCOUNT_UUID = "74497355-d7cb-494f-8220-e9eb186c1e8c";
     private static final String SEND_BODY = """
-            {"email":"member@example.invalid"}
+            {"email":"member@example.invalid","accountType":"USER"}
             """;
     private static final String VERIFY_BODY = """
-            {"email":"member@example.invalid","code":"123456"}
+            {"email":"member@example.invalid","code":"123456","accountType":"USER"}
             """;
     private static final String SIGNUP_BODY = """
             {
@@ -55,7 +57,7 @@ class SignupApiDocumentationTest extends ApiDocumentationTestSupport {
 
     @Test
     void documentsInvalidSendRequest() throws Exception {
-        expectError(submit(SEND, "{}"), 400, "VALIDATION_FAILED")
+        expectError(submit(SEND, "{\"accountType\":\"USER\"}"), 400, "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.error.details[0].field").value("email"))
                 .andExpect(jsonPath("$.error.details[0].reason").value("필수 입력 항목입니다."))
                 .andDo(document("auth/send/validation-failed"));
@@ -83,6 +85,34 @@ class SignupApiDocumentationTest extends ApiDocumentationTestSupport {
         doThrow(new BusinessException(code)).when(verification).sendCode(EMAIL);
 
         expectError(submit(SEND, SEND_BODY), statusCode, code.code()).andDo(document("auth/send/" + scenario));
+    }
+
+    @Test
+    void requiresAccountTypeForSend() throws Exception {
+        expectError(submit(SEND, "{\"email\":\"member@example.invalid\"}"), 400, "VALIDATION_FAILED")
+                .andExpect(jsonPath("$.error.details[0].field").value("accountType"))
+                .andExpect(jsonPath("$.error.details[0].reason").value("가입 유형을 입력해주세요."))
+                .andDo(document("auth/send/account-type-required"));
+        verifyNoInteractions(accounts, verification, ownerSignup);
+    }
+
+    @Test
+    void documentsOperatorSendCheckedAgainstOperatorAccounts() throws Exception {
+        submit(SEND, SEND_BODY.replace("USER", "OPERATOR")).andExpect(status().isNoContent())
+                .andDo(document("auth/send/operator-accepted"));
+
+        verify(ownerSignup).sendEmailCode(EMAIL);
+        verifyNoInteractions(accounts, verification);
+    }
+
+    @Test
+    void documentsOperatorVerificationIssuesOperatorToken() throws Exception {
+        when(operatorVerification.verifyCode(EMAIL, "123456")).thenReturn(TOKEN);
+
+        submit(VERIFY, VERIFY_BODY.replace("USER", "OPERATOR")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verificationToken").value(TOKEN.toString()))
+                .andDo(document("auth/verify/operator-verified"));
+        verifyNoInteractions(verification);
     }
 
     @Test

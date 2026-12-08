@@ -2,6 +2,7 @@ package com.nirvana.auth.dto.signup;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.nirvana.auth.dto.NamePolicy;
 import com.nirvana.auth.dto.PasswordPolicy;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -16,6 +17,11 @@ public record OwnerSignupRequest(
         @NotBlank @Email @Size(max = 255) String email,
         @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String password,
         @NotBlank @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String passwordConfirmation,
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull UUID verificationToken,
+        @NotBlank @Size(max = 100) String name,
+        @NotNull(message = "필수 약관 동의 여부를 입력해주세요.")
+        @AssertTrue(message = "필수 약관에 동의해야 가입할 수 있습니다.")
+        Boolean requiredTermsAgreed,
         @NotNull RegistrationType registrationType,
         @NotBlank @Size(max = 20) String registrationNumber,
         @NotBlank @Size(max = 150) String businessName,
@@ -39,6 +45,12 @@ public record OwnerSignupRequest(
     @AssertTrue(message = PasswordPolicy.BCRYPT_LIMIT_MESSAGE)
     public boolean isPasswordWithinBcryptLimit() {
         return PasswordPolicy.isWithinBcryptLimit(password);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = NamePolicy.COMMON_MESSAGE)
+    public boolean isNameValid() {
+        return NamePolicy.matchesCommonRule(name);
     }
 
     @JsonIgnore

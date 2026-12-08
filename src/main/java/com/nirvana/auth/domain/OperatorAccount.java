@@ -1,5 +1,6 @@
 package com.nirvana.auth.domain;
 
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,8 +43,21 @@ public class OperatorAccount {
     @Column(nullable = false)
     private Status status;
 
-    public static OperatorAccount pendingApproval(String email, String passwordHash) {
-        return create(UUID.randomUUID().toString(), email, passwordHash, Status.PENDING_APPROVAL);
+    /** OWNER는 담당자 이름, 직원은 직원 이름. 직원 이름을 받기 전에 만든 계정 때문에 지금은 NULL을 허용한다. */
+    @Getter
+    @Column(length = 100)
+    private String name;
+
+    /** OWNER 가입 때 필수 약관에 동의한 시각(AUTH-59). 직원 계정과 동의 절차 도입 전 계정은 NULL. */
+    @Getter
+    private LocalDateTime requiredTermsAgreedAt;
+
+    public static OperatorAccount pendingApproval(String email, String passwordHash, String name,
+            LocalDateTime requiredTermsAgreedAt) {
+        var account = create(UUID.randomUUID().toString(), email, passwordHash, Status.PENDING_APPROVAL);
+        account.name = Objects.requireNonNull(name, "name");
+        account.requiredTermsAgreedAt = Objects.requireNonNull(requiredTermsAgreedAt, "requiredTermsAgreedAt");
+        return account;
     }
 
     /**
@@ -66,6 +80,11 @@ public class OperatorAccount {
     /** 새 비밀번호 해시로 바꾼다. 권한 확인과 정책 검증은 호출한 쪽이 한다. */
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
+
+    /** 로그인 이메일을 바꾼다 (AUTH-105). 인증·중복 확인은 호출한 쪽이 한다. */
+    public void changeEmail(String email) {
+        this.email = Objects.requireNonNull(email, "email");
     }
 
     /** 로그인 비밀번호 해시. 운영자는 항상 비밀번호가 있지만 공통 로그인 흐름에 맞춰 Optional로 준다. */

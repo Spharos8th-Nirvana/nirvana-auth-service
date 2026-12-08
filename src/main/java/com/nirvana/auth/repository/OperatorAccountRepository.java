@@ -18,6 +18,8 @@ public interface OperatorAccountRepository extends JpaRepository<OperatorAccount
 
     boolean existsByUuid(String uuid);
 
+    Optional<OperatorAccount> findByUuid(String uuid);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from OperatorAccount a where a.uuid = :uuid")
     Optional<OperatorAccount> findByUuidForUpdate(@Param("uuid") String uuid);
