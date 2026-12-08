@@ -1,6 +1,7 @@
 package com.nirvana.auth.controller;
 
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
+import com.nirvana.auth.dto.operator.ChangeOperatorNameRequest;
 import com.nirvana.auth.dto.operator.MyOperatorAccountResponse;
 import com.nirvana.internalauth.CurrentAccount;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 interface OperatorMyAccountApi {
     @Operation(summary = "운영자 내 계정 조회",
             description = "로그인한 사찰 운영자(OWNER·직원) 본인의 계정 정보를 조회합니다(AUTH-103). "
-                    + "Auth가 가진 계정 정보(operatorUuid, email, status)만 돌려줍니다. 역할과 소속 사찰은 Member에서 조회합니다. "
+                    + "Auth가 가진 계정 정보(operatorUuid, email, name, status)만 돌려줍니다. name은 OWNER면 담당자 이름, 직원이면 직원 이름입니다. 역할과 소속 사찰은 Member에서 조회합니다. "
                     + "일반 회원은 GET /api/v1/auth/me를 씁니다.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "조회 성공", useReturnTypeSchema = true),
@@ -23,6 +24,22 @@ interface OperatorMyAccountApi {
                 content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class)))
     })
     com.nirvana.auth.dto.ApiResponse<MyOperatorAccountResponse> me(@Parameter(hidden = true) CurrentAccount operator);
+
+    @Operation(summary = "운영자 이름 변경",
+            description = "로그인한 사찰 운영자(OWNER·직원)가 자기 이름을 바꿉니다(AUTH-106). "
+                    + "이름은 AUTH-96 공통 규칙(공백만 불가, 최대 100자, 숫자·이모지 불가)을 따르며 앞뒤 공백을 뺀 값을 저장합니다. "
+                    + "다른 운영자의 이름은 바꿀 수 없습니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "변경 성공. 저장한 이름을 돌려줍니다.", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "400", description = "VALIDATION_FAILED (빈 값·100자 초과·숫자나 이모지 포함), INVALID_REQUEST (JSON 오류)",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class))),
+        @ApiResponse(responseCode = "401", description = "UNAUTHORIZED (계정 없음·신원 헤더 없음) 또는 INVALID_INTERNAL_TOKEN",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class))),
+        @ApiResponse(responseCode = "403", description = "FORBIDDEN (운영자가 아님)",
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = SignupErrorResponse.class)))
+    })
+    com.nirvana.auth.dto.ApiResponse<OperatorMyAccountController.NameResponse> changeName(
+            @Parameter(hidden = true) CurrentAccount operator, ChangeOperatorNameRequest request);
 
     @Operation(summary = "운영자 비밀번호 변경",
             description = "로그인한 사찰 운영자가 현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다(AUTH-104). "
