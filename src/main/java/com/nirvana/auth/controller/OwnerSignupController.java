@@ -24,7 +24,8 @@ public class OwnerSignupController implements OwnerSignupApi {
     @PostMapping(path = "/api/v1/auth/operators/signup", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<OwnerSignupService.Result> signup(@Valid @RequestBody OwnerSignupRequest request) {
-        var command = new OwnerSignupService.Command(request.email(), request.password(), request.registrationType().name(),
+        var command = new OwnerSignupService.Command(request.email(), request.password(), request.name(),
+                request.verificationToken(), request.registrationType().name(),
                 request.registrationNumber(), request.businessName(), request.representativeName(),
                 request.openingDate(), request.certificateMediaUuid());
         return ApiResponse.ok(signup.signup(command));

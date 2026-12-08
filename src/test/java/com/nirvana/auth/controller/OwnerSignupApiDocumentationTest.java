@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nirvana.auth.domain.OperatorAccount;
+import com.nirvana.auth.exception.BusinessException;
+import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.OwnerSignupService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final String PATH = "/api/v1/auth/operators/signup";
     private static final String BODY = """
             {"email":"owner@example.invalid","password":"Example123","passwordConfirmation":"Example123",
+             "verificationToken":"5d6acd75-b9bd-4dbc-850a-247fc5c0b549","name":"김담당","requiredTermsAgreed":true,
              "registrationType":"UNIQUE_NUMBER","registrationNumber":"1234567890","businessName":"사찰",
              "representativeName":"대표자","openingDate":"2020-01-01",
              "certificateMediaUuid":"e0915919-e154-47ca-ad45-533d6ac7310e"}
@@ -42,6 +45,34 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.details[0].field").value("certificateMediaUuid"));
         verifyNoInteractions(ownerSignup);
+    }
+
+    @Test
+    void requiresTermsAgreement() throws Exception {
+        submit(PATH, BODY.replace("\"requiredTermsAgreed\":true", "\"requiredTermsAgreed\":false"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("requiredTermsAgreed"))
+                .andExpect(jsonPath("$.error.details[0].reason").value("필수 약관에 동의해야 가입할 수 있습니다."))
+                .andDo(document("auth/owner-signup/terms-required"));
+        verifyNoInteractions(ownerSignup);
+    }
+
+    @Test
+    void rejectsNameWithDigits() throws Exception {
+        submit(PATH, BODY.replace("\"name\":\"김담당\"", "\"name\":\"담당1\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("name"))
+                .andExpect(jsonPath("$.error.details[0].reason").value("이름에는 숫자와 이모지를 쓸 수 없습니다."));
+        verifyNoInteractions(ownerSignup);
+    }
+
+    @Test
+    void documentsTokenFromAnotherAccountType() throws Exception {
+        when(ownerSignup.signup(any())).thenThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN));
+
+        submit(PATH, BODY).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_EMAIL_VERIFICATION_TOKEN"))
+                .andDo(document("auth/owner-signup/invalid-verification-token"));
     }
 
     @Test
