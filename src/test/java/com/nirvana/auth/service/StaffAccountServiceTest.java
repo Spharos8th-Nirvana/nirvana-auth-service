@@ -89,7 +89,7 @@ class StaffAccountServiceTest {
     @Test
     void rejectsEmailOfAnotherOperator() {
         when(creations.reserve(anyString(), any())).thenAnswer(call -> call.getArgument(1));
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(OperatorAccount.pendingApproval(EMAIL, "hash")));
+        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(OperatorAccount.pendingApproval(EMAIL, "hash", "김담당", java.time.LocalDateTime.of(2026, 12, 8, 0, 0))));
 
         assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD)),
                 ErrorCode.EMAIL_ALREADY_USED);

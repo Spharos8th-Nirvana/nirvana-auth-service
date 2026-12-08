@@ -16,10 +16,13 @@ import com.nirvana.auth.dto.login.LoginCommand;
 import com.nirvana.auth.dto.token.TokenPair;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
+import com.nirvana.auth.repository.EmailVerificationRedisRepository;
+import com.nirvana.auth.repository.EmailVerificationRedisRepository.Purpose;
 import com.nirvana.auth.repository.LoginAttemptRedisRepository;
 import com.nirvana.auth.repository.OperatorAccountRepository;
 import com.nirvana.auth.repository.ProcessedEventRepository;
 import com.nirvana.auth.service.OperatorLoginService;
+import com.nirvana.auth.service.OperatorSignupEmailVerificationService;
 import com.nirvana.auth.service.OwnerReviewGateway;
 import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.OwnerSignupService;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -38,12 +42,16 @@ import tools.jackson.databind.json.JsonMapper;
 class OwnerSignupReviewFlowTest {
     private static final String EMAIL = "operator@example.invalid";
     private static final String PASSWORD = "Example123!";
+    private static final UUID TOKEN = UUID.randomUUID();
     private final OperatorAccountRepository accounts = mock(OperatorAccountRepository.class);
     private final ProcessedEventRepository events = mock(ProcessedEventRepository.class);
     private final OwnerReviewGateway temple = mock(OwnerReviewGateway.class);
     private final SessionService sessions = mock(SessionService.class);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
-    private final OwnerSignupService signup = new OwnerSignupService(accounts, passwords, temple);
+    private final EmailVerificationRedisRepository verificationStore = mock(EmailVerificationRedisRepository.class);
+    private final OperatorSignupEmailVerificationService verification = new OperatorSignupEmailVerificationService(
+            mock(JavaMailSender.class), "sender@example.invalid", verificationStore);
+    private final OwnerSignupService signup = new OwnerSignupService(accounts, passwords, temple, verification);
     private final OperatorLoginService login = new OperatorLoginService(accounts,
             new PasswordAuthenticator(mock(LoginAttemptRedisRepository.class), passwords), sessions);
     private final OwnerReviewResultListener listener = new OwnerReviewResultListener(JsonMapper.builder().build(),
@@ -52,6 +60,7 @@ class OwnerSignupReviewFlowTest {
 
     @BeforeEach
     void setUpAccountStore() {
+        when(verificationStore.reserveToken(eq(Purpose.OPERATOR_SIGNUP), eq(EMAIL), eq(TOKEN), any())).thenReturn(true);
         when(accounts.findByEmail(EMAIL)).thenAnswer(call -> Optional.ofNullable(storedAccount));
         when(accounts.findByEmailForSession(EMAIL)).thenAnswer(call -> Optional.ofNullable(storedAccount));
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> {
@@ -99,7 +108,7 @@ class OwnerSignupReviewFlowTest {
         when(temple.isConfigured()).thenReturn(true);
         when(temple.submit(any())).thenReturn(reviewUuid);
 
-        var result = signup.signup(new OwnerSignupService.Command(EMAIL, PASSWORD, "UNIQUE_NUMBER",
+        var result = signup.signup(new OwnerSignupService.Command(EMAIL, PASSWORD, "김담당", TOKEN, "UNIQUE_NUMBER",
                 "1234567890", "테스트 사찰", "대표자", openingDate, certificateUuid));
 
         assertThat(result.status()).isEqualTo(Status.PENDING_APPROVAL);
@@ -108,6 +117,7 @@ class OwnerSignupReviewFlowTest {
                 "1234567890", "테스트 사찰", "대표자", openingDate, certificateUuid));
         assertLoginFails(ErrorCode.ACCOUNT_PENDING_APPROVAL);
         verifyNoInteractions(sessions);
+        verify(verificationStore).finish(eq(Purpose.OPERATOR_SIGNUP), eq(EMAIL), any(), eq(true));
         return result.operatorUuid();
     }
 
