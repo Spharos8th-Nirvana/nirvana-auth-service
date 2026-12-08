@@ -127,13 +127,11 @@ class StaffAccountApiDocumentationTest extends ApiDocumentationTestSupport {
     }
 
     private ResultActions deleteStaff(String staffUuid) throws Exception {
-        return mvc.perform(delete(PATH + "/" + staffUuid)
-                .header(InternalAuthFilter.INTERNAL_TOKEN, TestInternalTokens.SECRET));
+        return mvc.perform(delete(PATH + "/" + staffUuid));
     }
 
     private ResultActions create(String body, String idempotencyKey) throws Exception {
-        var request = post(PATH).contentType(MediaType.APPLICATION_JSON).content(body)
-                .header(InternalAuthFilter.INTERNAL_TOKEN, TestInternalTokens.SECRET);
+        var request = post(PATH).contentType(MediaType.APPLICATION_JSON).content(body);
         if (idempotencyKey != null) {
             request.header("Idempotency-Key", idempotencyKey);
         }
