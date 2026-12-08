@@ -34,6 +34,7 @@ import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -55,7 +56,7 @@ class OwnerSignupReviewFlowTest {
     private final OperatorLoginService login = new OperatorLoginService(accounts,
             new PasswordAuthenticator(mock(LoginAttemptRedisRepository.class), passwords), sessions);
     private final OwnerReviewResultListener listener = new OwnerReviewResultListener(JsonMapper.builder().build(),
-            new OwnerReviewResultService(accounts, events));
+            new OwnerReviewResultService(accounts, events, mock(ApplicationEventPublisher.class)));
     private OperatorAccount storedAccount;
 
     @BeforeEach
@@ -90,6 +91,7 @@ class OwnerSignupReviewFlowTest {
     @Test
     void rejectedOperatorCannotLogIn() {
         String operatorUuid = signUpForReview();
+        when(accounts.findByUuidForUpdate(operatorUuid)).thenAnswer(call -> Optional.ofNullable(storedAccount));
         when(accounts.deleteByUuidAndStatus(operatorUuid, Status.PENDING_APPROVAL)).thenAnswer(call -> {
             storedAccount = null;
             return 1;

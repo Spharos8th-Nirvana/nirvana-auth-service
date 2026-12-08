@@ -23,12 +23,12 @@ class OwnerReviewResultListenerTest {
         UUID eventId = UUID.randomUUID();
         UUID operatorUuid = UUID.randomUUID();
         var body = """
-                {"eventId":"%s","eventType":"%s","schemaVersion":1,"payload":{"operatorUuid":"%s"}}
+                {"eventId":"%s","eventType":"%s","schemaVersion":1,"payload":{"operatorUuid":"%s","rejectReason":"서류 확인 필요"}}
                 """.formatted(eventId, decision.eventType(), operatorUuid);
 
         listener.receive(new ConsumerRecord<>("owner-reviews", 0, 0L, operatorUuid.toString(), body));
 
-        verify(results).apply(eventId, operatorUuid, decision);
+        verify(results).apply(eventId, operatorUuid, decision, "서류 확인 필요");
     }
 
     @Test

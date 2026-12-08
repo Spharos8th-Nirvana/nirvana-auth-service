@@ -45,7 +45,7 @@ class OwnerReviewResultListener {
 
         for (Decision decision : Decision.values()) {
             if (decision.eventType().equals(event.eventType())) {
-                results.apply(eventId, event.payload().operatorUuid(), decision);
+                results.apply(eventId, event.payload().operatorUuid(), decision, event.payload().rejectReason());
                 return;
             }
         }
@@ -56,6 +56,6 @@ class OwnerReviewResultListener {
                 record.topic(), record.partition(), record.offset());
     }
 
-    private record ReviewResult(UUID operatorUuid) {
+    private record ReviewResult(UUID operatorUuid, String rejectReason) {
     }
 }

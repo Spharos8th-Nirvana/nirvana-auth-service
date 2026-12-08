@@ -11,7 +11,7 @@ server:
 auth:
   owner-review:
     events-enabled: ${OWNER_REVIEW_EVENTS_ENABLED:false}
-    result-topic: ${OWNER_REVIEW_RESULT_TOPIC:}
+    result-topic: ${OWNER_REVIEW_RESULT_TOPIC:nirvana.temple.business-review-decided}
     result-group-id: ${OWNER_REVIEW_RESULT_GROUP_ID:auth-owner-review}
 
   withdrawal-completion:
