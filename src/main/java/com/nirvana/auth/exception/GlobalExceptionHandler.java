@@ -21,6 +21,7 @@ import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
 import com.nirvana.auth.dto.signup.SignupRequest;
 import com.nirvana.auth.dto.signup.OwnerSignupRequest;
+import com.nirvana.auth.dto.operator.ChangeOperatorNameRequest;
 import com.nirvana.auth.dto.staff.CreateStaffAccountRequest;
 import com.nirvana.auth.dto.staff.ResetStaffPasswordRequest;
 
@@ -117,7 +118,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** @AssertTrue 메서드 검증의 필드 이름(예: newPasswordLengthValid)을 요청 JSON 필드 이름으로 바꾼다. */
     private static String inputField(Object target, String field) {
         if (target instanceof SignupRequest || target instanceof OwnerSignupRequest
-                || target instanceof CreateStaffAccountRequest) {
+                || target instanceof CreateStaffAccountRequest || target instanceof ChangeOperatorNameRequest) {
             return signupInputField(field);
         }
         if (target instanceof ChangePasswordRequest || target instanceof ResetStaffPasswordRequest) {

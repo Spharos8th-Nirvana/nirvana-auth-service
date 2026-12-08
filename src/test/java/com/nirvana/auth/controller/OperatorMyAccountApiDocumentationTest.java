@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class OperatorMyAccountApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final String ME = "/api/v1/auth/operators/me";
     private static final String PASSWORD = "/api/v1/auth/operators/me/password";
+    private static final String NAME = "/api/v1/auth/operators/me/name";
     private static final String OPERATOR = "8c1f2a3b-4d5e-4f60-9a7b-8c9d0e1f2a3b";
     private static final String SID = "3f0c2b9e-1d4a-4c6b-8e7f-5a2b1c0d9e8f";
     private static final String VALID = """
@@ -35,14 +37,50 @@ class OperatorMyAccountApiDocumentationTest extends ApiDocumentationTestSupport 
     @Test
     void documentsMyAccount() throws Exception {
         when(operatorAccounts.getMyAccount(OPERATOR))
-                .thenReturn(new MyOperatorAccountResponse(OPERATOR, "staff@example.com", "ACTIVE"));
+                .thenReturn(new MyOperatorAccountResponse(OPERATOR, "staff@example.com", "김직원", "ACTIVE"));
 
         authenticated(get(ME), "OPERATOR", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.operatorUuid").value(OPERATOR))
                 .andExpect(jsonPath("$.data.email").value("staff@example.com"))
+                .andExpect(jsonPath("$.data.name").value("김직원"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andDo(document("auth/operators/me/succeeded"));
+    }
+
+    @Test
+    void documentsNameChange() throws Exception {
+        when(operatorAccounts.changeName(OPERATOR, " 이운영 ")).thenReturn("이운영");
+
+        authenticated(rename(" 이운영 "), "OPERATOR", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.name").value("이운영"))
+                .andDo(document("auth/operators/me/name/succeeded"));
+    }
+
+    @Test
+    void documentsInvalidName() throws Exception {
+        expectError(authenticated(rename("김직원1"), "OPERATOR", null), 400, "VALIDATION_FAILED")
+                .andExpect(jsonPath("$.error.details[*].field", Matchers.hasItem("name")))
+                .andDo(document("auth/operators/me/name/validation-failed"));
+        expectError(authenticated(rename("   "), "OPERATOR", null), 400, "VALIDATION_FAILED");
+        expectError(authenticated(rename("가".repeat(101)), "OPERATOR", null), 400, "VALIDATION_FAILED");
+        verify(operatorAccounts, never()).changeName(anyString(), anyString());
+    }
+
+    @Test
+    void documentsNameChangeForNonOperator() throws Exception {
+        expectError(authenticated(rename("이운영"), "USER", null), 403, "FORBIDDEN")
+                .andDo(document("auth/operators/me/name/forbidden"));
+        verify(operatorAccounts, never()).changeName(anyString(), anyString());
+    }
+
+    @Test
+    void documentsNameChangeForMissingAccount() throws Exception {
+        when(operatorAccounts.changeName(OPERATOR, "이운영")).thenThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        expectError(authenticated(rename("이운영"), "OPERATOR", null), 401, "UNAUTHORIZED")
+                .andDo(document("auth/operators/me/name/unauthorized"));
     }
 
     @Test
@@ -130,6 +168,10 @@ class OperatorMyAccountApiDocumentationTest extends ApiDocumentationTestSupport 
 
     private void verifyPasswordNotChanged() {
         verify(operatorAccounts, never()).changePassword(any(), any(), any(), any());
+    }
+
+    private static MockHttpServletRequestBuilder rename(String name) {
+        return patch(NAME).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}");
     }
 
     private static MockHttpServletRequestBuilder change(String path, String body) {

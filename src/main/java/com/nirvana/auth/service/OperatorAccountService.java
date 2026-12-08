@@ -11,7 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 로그인한 사찰 운영자 본인의 계정 조회(AUTH-103)와 비밀번호 변경(AUTH-104). */
+/** 로그인한 사찰 운영자 본인의 계정 조회(AUTH-103), 비밀번호 변경(AUTH-104), 이름 변경(AUTH-106). */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,6 +30,21 @@ public class OperatorAccountService {
         return accounts.findByUuid(operatorUuid)
                 .map(MyOperatorAccountResponse::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * 운영자 본인의 이름을 앞뒤 공백을 뺀 값으로 바꾸고 저장한 이름을 돌려준다. 형식 검증은 요청 DTO가 한다.
+     *
+     * @throws BusinessException 계정이 없으면(직원 삭제 등) UNAUTHORIZED
+     */
+    @Transactional(timeout = 10)
+    public String changeName(String operatorUuid, String name) {
+        OperatorAccount account = accounts.findByUuidForUpdate(operatorUuid)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        String stripped = name.strip();
+        account.changeName(stripped);
+        log.info("Operator name changed. operatorUuid={}", operatorUuid);
+        return stripped;
     }
 
     /**

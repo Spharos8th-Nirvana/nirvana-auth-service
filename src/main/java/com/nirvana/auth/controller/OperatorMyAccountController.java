@@ -2,6 +2,7 @@ package com.nirvana.auth.controller;
 
 import com.nirvana.auth.dto.ApiResponse;
 import com.nirvana.auth.dto.account.ChangePasswordRequest;
+import com.nirvana.auth.dto.operator.ChangeOperatorNameRequest;
 import com.nirvana.auth.dto.operator.MyOperatorAccountResponse;
 import com.nirvana.auth.service.OperatorAccountService;
 import com.nirvana.internalauth.AccountType;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -34,11 +36,22 @@ public class OperatorMyAccountController implements OperatorMyAccountApi {
     }
 
     @Override
+    @PatchMapping(path = "/api/v1/auth/operators/me/name", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<NameResponse> changeName(@Parameter(hidden = true) @LoginAccount CurrentAccount operator,
+                                                @Valid @RequestBody ChangeOperatorNameRequest request) {
+        return ApiResponse.ok(new NameResponse(
+                operatorAccounts.changeName(operator.accountId().toString(), request.name())));
+    }
+
+    @Override
     @PutMapping("/api/v1/auth/operators/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@Parameter(hidden = true) @LoginAccount CurrentAccount operator,
                                @Valid @RequestBody ChangePasswordRequest request) {
         operatorAccounts.changePassword(operator.accountId().toString(), Objects.toString(operator.sessionId(), null),
                 request.currentPassword(), request.newPassword());
+    }
+
+    public record NameResponse(String name) {
     }
 }
