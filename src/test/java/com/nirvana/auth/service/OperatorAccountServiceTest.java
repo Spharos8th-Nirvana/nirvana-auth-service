@@ -33,7 +33,7 @@ class OperatorAccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        account = OperatorAccount.staff(UUID, "staff@example.com", encoder.encode(CURRENT));
+        account = OperatorAccount.staff(UUID, "staff@example.com", encoder.encode(CURRENT), "김직원");
         when(accounts.findByUuid(UUID)).thenReturn(Optional.of(account));
         when(accounts.findByUuidForUpdate(UUID)).thenReturn(Optional.of(account));
     }

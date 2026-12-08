@@ -61,11 +61,13 @@ public class OperatorAccount {
     }
 
     /**
-     * OWNER가 만드는 직원 계정 (AUTH-65·66). 심사 없이 바로 로그인할 수 있다(AUTH-67).
+     * OWNER가 만드는 직원 계정 (AUTH-65·66). 심사 없이 바로 로그인할 수 있다(AUTH-67). 약관 동의는 받지 않는다.
      * uuid는 멱등 재시도에서 같은 계정을 알아보도록 호출한 쪽이 정한다.
      */
-    public static OperatorAccount staff(String uuid, String email, String passwordHash) {
-        return create(Objects.requireNonNull(uuid, "uuid"), email, passwordHash, Status.ACTIVE);
+    public static OperatorAccount staff(String uuid, String email, String passwordHash, String name) {
+        var account = create(Objects.requireNonNull(uuid, "uuid"), email, passwordHash, Status.ACTIVE);
+        account.name = Objects.requireNonNull(name, "name");
+        return account;
     }
 
     private static OperatorAccount create(String uuid, String email, String passwordHash, Status status) {

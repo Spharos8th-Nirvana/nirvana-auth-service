@@ -48,10 +48,11 @@ class StaffAccountServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hash");
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> call.getArgument(0));
 
-        var result = service.create(new CreateStaffAccountCommand(KEY, " Staff@Example.invalid ", PASSWORD));
+        var result = service.create(new CreateStaffAccountCommand(KEY, " Staff@Example.invalid ", PASSWORD, "김직원"));
 
         assertThat(result.status()).isEqualTo(OperatorAccount.Status.ACTIVE);
-        verify(accounts).saveAndFlush(any(OperatorAccount.class));
+        verify(accounts).saveAndFlush(org.mockito.ArgumentMatchers.<OperatorAccount>argThat(account ->
+                "김직원".equals(account.getName()) && account.getRequiredTermsAgreedAt() == null));
         verify(creations).reserve(KEY, new Reservation(result.operatorUuid(), EMAIL));
     }
 
@@ -59,9 +60,9 @@ class StaffAccountServiceTest {
     void returnsSameAccountWhenRetriedWithSameKey() {
         var reservation = new Reservation(STAFF, EMAIL);
         when(creations.reserve(anyString(), any())).thenReturn(reservation);
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(OperatorAccount.staff(STAFF, EMAIL, "hash")));
+        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(OperatorAccount.staff(STAFF, EMAIL, "hash", "김직원")));
 
-        var result = service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD));
+        var result = service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD, "김직원"));
 
         assertThat(result.operatorUuid()).isEqualTo(STAFF);
         verify(accounts, never()).saveAndFlush(any());
@@ -74,14 +75,14 @@ class StaffAccountServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hash");
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> call.getArgument(0));
 
-        assertThat(service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD)).operatorUuid()).isEqualTo(STAFF);
+        assertThat(service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD, "김직원")).operatorUuid()).isEqualTo(STAFF);
     }
 
     @Test
     void rejectsSameKeyWithDifferentEmail() {
         when(creations.reserve(anyString(), any())).thenReturn(new Reservation(STAFF, "other@example.invalid"));
 
-        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD)),
+        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD, "김직원")),
                 ErrorCode.IDEMPOTENCY_CONFLICT);
         verify(accounts, never()).saveAndFlush(any());
     }
@@ -91,7 +92,7 @@ class StaffAccountServiceTest {
         when(creations.reserve(anyString(), any())).thenAnswer(call -> call.getArgument(1));
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(OperatorAccount.pendingApproval(EMAIL, "hash", "김담당", java.time.LocalDateTime.of(2026, 12, 8, 0, 0))));
 
-        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD)),
+        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD, "김직원")),
                 ErrorCode.EMAIL_ALREADY_USED);
         verify(accounts, never()).saveAndFlush(any());
     }
@@ -100,19 +101,19 @@ class StaffAccountServiceTest {
     void rejectsEmailSavedConcurrentlyByAnotherRequest() {
         when(creations.reserve(anyString(), any())).thenAnswer(call -> call.getArgument(1));
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.empty())
-                .thenReturn(Optional.of(OperatorAccount.staff(UUID.randomUUID().toString(), EMAIL, "hash")));
+                .thenReturn(Optional.of(OperatorAccount.staff(UUID.randomUUID().toString(), EMAIL, "hash", "김직원")));
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hash");
         when(accounts.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
-        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD)),
+        assertError(() -> service.create(new CreateStaffAccountCommand(KEY, EMAIL, PASSWORD, "김직원")),
                 ErrorCode.EMAIL_ALREADY_USED);
     }
 
     @Test
     void rejectsBlankOrLongIdempotencyKey() {
-        assertError(() -> service.create(new CreateStaffAccountCommand(" ", EMAIL, PASSWORD)),
+        assertError(() -> service.create(new CreateStaffAccountCommand(" ", EMAIL, PASSWORD, "김직원")),
                 ErrorCode.VALIDATION_FAILED);
-        assertError(() -> service.create(new CreateStaffAccountCommand("k".repeat(101), EMAIL, PASSWORD)),
+        assertError(() -> service.create(new CreateStaffAccountCommand("k".repeat(101), EMAIL, PASSWORD, "김직원")),
                 ErrorCode.VALIDATION_FAILED);
         verify(creations, never()).reserve(any(), any());
     }
@@ -136,7 +137,7 @@ class StaffAccountServiceTest {
 
     @Test
     void ownerResetsStaffPasswordAndRevokesStaffSessions() {
-        var staff = OperatorAccount.staff(STAFF, EMAIL, "old-hash");
+        var staff = OperatorAccount.staff(STAFF, EMAIL, "old-hash", "김직원");
         givenMemberships(new Membership(OWNER, TEMPLE, "OWNER"), new Membership(STAFF, TEMPLE, "TRAINEE"));
         when(accounts.existsByUuid(STAFF)).thenReturn(true);
         when(accounts.findByUuidForUpdate(STAFF)).thenReturn(Optional.of(staff));
@@ -150,7 +151,7 @@ class StaffAccountServiceTest {
 
     @Test
     void keepsPasswordWhenSessionsCannotBeRevoked() {
-        var staff = OperatorAccount.staff(STAFF, EMAIL, "old-hash");
+        var staff = OperatorAccount.staff(STAFF, EMAIL, "old-hash", "김직원");
         givenMemberships(new Membership(OWNER, TEMPLE, "OWNER"), new Membership(STAFF, TEMPLE, "STAFF"));
         when(accounts.existsByUuid(STAFF)).thenReturn(true);
         when(accounts.findByUuidForUpdate(STAFF)).thenReturn(Optional.of(staff));
