@@ -103,6 +103,30 @@ class UserAccountServiceTest {
     }
 
     @Test
+    void appendsProfileCreationRequestedInCommonEnvelope() {
+        register(null, false, false);
+
+        JsonNode event = outboxPayload("ProfileCreationRequested");
+        assertThat(event.path("eventId").stringValue()).isNotBlank();
+        assertThat(event.path("schemaVersion").asInt()).isEqualTo(1);
+        assertThat(event.path("occurredAt").stringValue()).endsWith("Z");
+        assertThat(event.path("producer").stringValue()).isEqualTo("auth-service");
+        assertThat(event.has("traceparent")).isTrue();
+        assertThat(event.size()).isEqualTo(7);
+        JsonNode payload = event.path("payload");
+        assertThat(payload.path("userUuid").stringValue()).isEqualTo(savedAccount().getUuid());
+        assertThat(payload.path("name").stringValue()).isEqualTo("홍길동");
+        assertThat(payload.path("countryCode").stringValue()).isEqualTo("KR");
+        assertThat(payload.size()).isEqualTo(3);
+        var saved = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outbox, atLeastOnce()).save(saved.capture());
+        assertThat(saved.getAllValues())
+                .filteredOn(row -> row.getEventId().equals(event.path("eventId").stringValue()))
+                .singleElement()
+                .satisfies(row -> assertThat(row.getAggregateUuid()).isEqualTo(savedAccount().getUuid()));
+    }
+
+    @Test
     void appendsMarketingConsentChangedEvenWhenNothingIsAgreed() {
         register(null, false, false);
 
