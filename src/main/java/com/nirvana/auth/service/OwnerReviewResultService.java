@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,16 +16,31 @@ import org.springframework.transaction.annotation.Transactional;
 public class OwnerReviewResultService {
     private final OperatorAccountRepository accounts;
     private final ProcessedEventRepository processedEvents;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional
-    public void apply(UUID eventId, UUID operatorUuid, Decision decision) {
+    public void apply(UUID eventId, UUID operatorUuid, Decision decision, String rejectReason) {
         if (processedEvents.markProcessed(eventId.toString(), decision.eventType(), LocalDateTime.now(ZoneOffset.UTC)) == 0) {
             return;
         }
         switch (decision) {
             case APPROVED -> accounts.updateStatus(operatorUuid.toString(), Status.PENDING_APPROVAL, Status.ACTIVE);
-            case REJECTED -> accounts.deleteByUuidAndStatus(operatorUuid.toString(), Status.PENDING_APPROVAL);
+            case REJECTED -> reject(eventId, operatorUuid.toString(), rejectReason);
         }
+    }
+
+    private void reject(UUID eventId, String operatorUuid, String reason) {
+        accounts.findByUuidForUpdate(operatorUuid)
+                .filter(account -> account.getStatus() == Status.PENDING_APPROVAL)
+                .ifPresent(account -> {
+                    String email = account.getEmail();
+                    if (accounts.deleteByUuidAndStatus(operatorUuid, Status.PENDING_APPROVAL) == 1) {
+                        publisher.publishEvent(new OwnerReviewRejected(eventId, email, reason));
+                    }
+                });
+    }
+
+    record OwnerReviewRejected(UUID eventId, String email, String reason) {
     }
 
     public enum Decision {

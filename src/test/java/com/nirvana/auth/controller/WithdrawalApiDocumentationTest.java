@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,6 +47,17 @@ class WithdrawalApiDocumentationTest extends ApiDocumentationTestSupport {
     void rejectsRequestWithoutGatewayAuthentication() throws Exception {
         expectError(mvc.perform(post(PATH)), 401, "UNAUTHORIZED");
         verifyNoInteractions(withdrawals);
+    }
+
+    @Test
+    void documentsWithdrawalOperationsInOpenApi() throws Exception {
+        String path = "$.paths['" + PATH + "']";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(path + ".post.summary").value("회원 탈퇴 신청"))
+                .andExpect(jsonPath(path + ".post.responses['202']").exists())
+                .andExpect(jsonPath(path + ".delete.summary").value("회원 탈퇴 신청 취소"))
+                .andExpect(jsonPath(path + ".delete.responses['409']").exists());
     }
 
     private static MockHttpServletRequestBuilder asUser(MockHttpServletRequestBuilder request) {

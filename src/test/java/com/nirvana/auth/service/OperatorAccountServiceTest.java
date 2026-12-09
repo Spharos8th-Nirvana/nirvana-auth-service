@@ -41,7 +41,7 @@ class OperatorAccountServiceTest {
     @Test
     void returnsOwnAccount() {
         assertThat(service.getMyAccount(UUID))
-                .isEqualTo(new MyOperatorAccountResponse(UUID, "staff@example.com", "ACTIVE"));
+                .isEqualTo(new MyOperatorAccountResponse(UUID, "staff@example.com", "김직원", "ACTIVE"));
     }
 
     @Test
@@ -49,6 +49,20 @@ class OperatorAccountServiceTest {
         when(accounts.findByUuid("missing")).thenReturn(Optional.empty());
 
         assertError(() -> service.getMyAccount("missing"), ErrorCode.UNAUTHORIZED);
+    }
+
+    @Test
+    void changesNameWithoutSurroundingSpaces() {
+        assertThat(service.changeName(UUID, "  이운영  ")).isEqualTo("이운영");
+
+        assertThat(account.getName()).isEqualTo("이운영");
+    }
+
+    @Test
+    void rejectsMissingAccountOnNameChange() {
+        when(accounts.findByUuidForUpdate("missing")).thenReturn(Optional.empty());
+
+        assertError(() -> service.changeName("missing", "이운영"), ErrorCode.UNAUTHORIZED);
     }
 
     @Test

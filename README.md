@@ -24,6 +24,24 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 개발과 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
 
+## 소셜 로그인과 회원가입
+
+Auth 일반 회원용 OAuth입니다. 제공자별 앱에서 프론트 콜백 주소를 등록하고 아래 환경변수를 설정합니다.
+
+| 제공자 | 클라이언트 ID | 클라이언트 시크릿 | 프론트 콜백 주소 |
+| --- | --- | --- | --- |
+| 카카오 | `AUTH_SOCIAL_KAKAO_CLIENT_ID` | `AUTH_SOCIAL_KAKAO_CLIENT_SECRET` | `AUTH_SOCIAL_KAKAO_REDIRECT_URI` |
+| 네이버 | `AUTH_SOCIAL_NAVER_CLIENT_ID` | `AUTH_SOCIAL_NAVER_CLIENT_SECRET` | `AUTH_SOCIAL_NAVER_REDIRECT_URI` |
+| 구글 | `AUTH_SOCIAL_GOOGLE_CLIENT_ID` | `AUTH_SOCIAL_GOOGLE_CLIENT_SECRET` | `AUTH_SOCIAL_GOOGLE_REDIRECT_URI` |
+
+카카오 앱은 REST API 키와 클라이언트 시크릿을 사용합니다. 제공자 로그인 버튼을 연결할 때 다음 순서로 요청합니다.
+
+1. 프론트는 암호학적 난수 32바이트를 소문자 16진수 `browserVerifier`로 만들고 현재 탭의 `sessionStorage`에 저장합니다. 그 64자 문자열의 SHA-256을 소문자 16진수로 인코딩해 `browserChallenge`로 사용합니다.
+2. 같은 탭을 `GET /api/v1/auth/social/{provider}/authorize?browserChallenge=...`로 이동합니다. `provider`는 `KAKAO`, `NAVER`, `GOOGLE` 중 하나입니다. Auth가 5분 유효한 OAuth state를 생성하고 제공자 로그인 화면으로 리다이렉트합니다.
+3. 프론트 콜백은 URL에서 `code`와 `state`를 읽고 URL에서 제거합니다. 탭에 저장해 둔 `browserVerifier`와 함께 `POST /api/v1/auth/social/{provider}/callback` 본문으로 보내고 사용한 검증값은 지웁니다.
+4. 기존 회원은 일반 로그인과 같은 토큰 응답을 받습니다. 신규 회원은 10분 유효한 `socialSignupToken`과 제공자가 반환한 이메일을 받습니다. `POST /api/v1/auth/signup/social`에 가입 토큰, 이메일, 이름, 숫자로만 된 국내 휴대전화 번호와 필수 약관 동의를 보냅니다. 네이버가 반환한 이메일 또는 카카오·구글이 인증한 이메일과 가입 이메일이 정확히 일치하면 서비스 이메일 인증을 생략합니다. 이메일을 받지 못했거나 사용자가 다른 이메일을 입력하면 서비스 이메일 인증이 필요합니다. 이메일 인증이 필요하면 기존 가입 이메일 인증 API로 발급받은 `verificationToken`을 같이 보냅니다.
+5. 이미 사용 중인 이메일에는 `409 EMAIL_ALREADY_USED`를 반환합니다. 가입 완료 계정의 Member 프로필은 기존 가입과 같은 이벤트 흐름으로 생성됩니다.
+
 ## 로그인 토큰 서명 키 (RS256)
 
 Auth는 Access Token을 RSA 개인키로 서명하고, Gateway는 짝이 되는 공개키로 검증합니다. **키가 설정되지 않으면 Auth는 기동하지 않습니다.** 키 파일(`*.pem`)은 커밋하지 않습니다.
@@ -68,12 +86,20 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다. 이벤트의 `eventId`는 같은 트랜잭션에서 `processedEvents`에 기록해, 같은 이벤트가 다시 와도 한 번만 반영합니다. `eventId`가 없는 이전 형식 이벤트는 기록 없이 반영하며, 전환은 `PENDING_REGISTRATION`일 때만 일어납니다.
 
+### Kafka 소비 실패 처리
+
+- 프로필 완료와 운영자 심사 결과 소비에서 형식 오류는 즉시 DLT로 보냅니다. DB 등 일시 오류는 1초부터 두 배씩, 최대 60초 간격으로 누적 대기 10분까지 재시도합니다.
+- DLT는 `nirvana.dlt.{컨슈머 그룹}`입니다. 기본 그룹 기준 `nirvana.dlt.auth-profile-completion`과 `nirvana.dlt.auth-owner-review`를 원본과 같은 파티션 수로 미리 생성합니다. DLT 발행이 실패하면 원본 오프셋은 커밋하지 않습니다.
+- 원인을 해결한 뒤 원본 토픽에 기존 키와 본문으로 재발행합니다. 처리된 eventId는 중복 반영을 막습니다.
+
 ### 가입 후 프로필 생성 이벤트
 
-- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 실패하면 `nextAttemptAt` 이후 다시 시도합니다.
-- Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_USER_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.user`이고 파티션 키는 사용자 UUID입니다.
+- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 1~9번째 실패 후에는 `nextAttemptAt` 이후 다시 시도합니다. 10번째 실패에서 `FAILED`로 전환하고 ERROR 로그를 남깁니다. 원인을 해결한 뒤 해당 행의 `attemptCount`를 0으로 초기화하고 `nextAttemptAt`을 현재 UTC 시각으로 지정해 `PENDING`으로 되돌리면 재발행할 수 있습니다.
+- Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_PROFILE_CREATION_REQUESTED_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.profile-creation-requested`이고 파티션 키는 사용자 UUID입니다. 예전 토픽 `nirvana.auth.user`(`AUTH_USER_TOPIC`)는 쓰지 않습니다.
 - `aws`를 포함해 가입을 제공하는 환경에는 Kafka와 Member 연결이 필요합니다. 프로필 완료 리스너는 기본 활성화되며, 전체 가입 흐름을 검증하려면 가입 후 계정이 `ACTIVE`로 전환되는지 확인합니다. `AUTH_PROFILE_COMPLETION_ENABLED=false`는 완료 이벤트 소비가 필요 없는 환경에서 사용합니다.
-- 이벤트에는 `eventId`, `eventType`, `userUuid`, `name`, `countryCode`가 들어갑니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
+- 이벤트는 공통 봉투(AUTH-102, `schemaVersion` 1)로 보내고 `payload`에는 `userUuid`, `name`, `countryCode`(국가 미선택이면 null)가 들어갑니다. outbox `eventId`는 봉투 `eventId`와 같습니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
+- 새 토픽과 두 메시지 형식을 수신하는 Member 버전(#76)을 먼저 배포합니다. 전환 시 기존 outbox에 남아 있는 평면 형식 이벤트도 같은 eventId로 새 토픽에 발행됩니다.
+- 완료 이벤트(`ProfileCreated`)는 공통 봉투(AUTH-102)로 받습니다. `eventId`는 최상위에서, `userUuid`·`requestEventId`는 `payload`에서 읽고 `schemaVersion`은 1만 받습니다. Member가 봉투로 전환하는 동안에는 `payload`가 없는 이전 평면 형식도 받습니다. 형식이 잘못됐거나 레코드 키가 `userUuid`와 다르면 DLT로 보냅니다.
 - 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
 
 ### 마케팅 수신 동의 이벤트
@@ -113,7 +139,8 @@ Temple 계약 제안은 다음과 같습니다.
 - Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID이며, 제안된 인증 헤더는 `X-Temple-Service-Token`입니다.
 - Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
 - 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
-- Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
+- Temple 결과 소비는 발행자가 배포된 뒤 `OWNER_REVIEW_EVENTS_ENABLED=true`로 활성화합니다. 구독 토픽 기본값은 `nirvana.temple.business-review-decided`이며 `OWNER_REVIEW_RESULT_TOPIC`으로 변경할 수 있습니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, payload.operatorUuid와 선택 필드 payload.rejectReason을 사용합니다.
+- 반려된 대기 계정의 삭제가 커밋되면 Auth가 가입 이메일로 결과와 제공된 반려 사유를 발송합니다. 메일 오류는 이벤트 ID로 ERROR 로그를 남기며 재발송하지 않습니다.
 - 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
 ### 직원 계정
@@ -160,7 +187,7 @@ OWNER의 직원 관리 공개 API는 Member가 가지고, Auth는 운영자 로�
 
 프론트는 `Authorization: Bearer {accessToken}`만 보냅니다. Gateway가 Access Token을 검증(서명·만료·Redis 차단)한 뒤 클라이언트가 보낸 신원·시크릿 헤더를 지우고, `X-User-Id`(계정 UUID), `X-Account-Type`, `X-Internal-Token`(공유 시크릿)을 붙여 Auth로 넘깁니다. 익명 요청에는 세 헤더가 모두 없습니다.
 
-Auth는 공통 패키지로 `X-Internal-Token`과 요청자 정보를 검증합니다. 내부 HTTP 호출에도 공통 토큰을 전달합니다.
+Auth는 공통 패키지로 `X-Internal-Token`과 요청자 정보를 검증합니다. Auth가 다른 서비스의 `/internal/**`을 호출할 때는 토큰을 붙이지 않습니다(결정 34).
 
 | 경우 | 응답 |
 | --- | --- |
@@ -170,9 +197,9 @@ Auth는 공통 패키지로 `X-Internal-Token`과 요청자 정보를 검증합�
 
 | 환경변수 | 값 |
 | --- | --- |
-| `INTERNAL_TOKEN_SECRET` | Gateway와 서비스 간 요청에 사용하는 공유 시크릿(32자 이상). 호출하는 서비스와 받는 서비스의 값이 같아야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
+| `INTERNAL_TOKEN_SECRET` | Gateway → 서비스 요청을 검증하는 공유 시크릿(32자 이상). Gateway와 값이 같아야 합니다. 서버 env(secret)로만 두고 config-repo에 올리지 않습니다 |
 
-서비스 간 `/internal/**` 호출은 내부망에서만 허용하며, `X-Internal-Token`으로 인증합니다.
+서비스 간 `/internal/**` 호출은 인증하지 않습니다(결정 34). Gateway가 `/internal/**`을 라우팅하지 않아 외부에서 닿지 않으므로, 헤더 없이 온 내부 호출은 통과합니다. 헤더를 붙여 보내면 위 표처럼 검증합니다.
 
 Auth가 기동하려면 32자 이상의 시크릿이 필요합니다.
 
@@ -242,6 +269,6 @@ Auth가 기동하려면 32자 이상의 시크릿이 필요합니다.
 
 ## 공통 내부 인증 패키지
 
-Gradle과 Docker 빌드는 `com.nirvana:nirvana-internal-auth-filter:0.1.0`을 GitHub Packages에서 받습니다. Actions의 `NIRVANA_PACKAGES_USER` 변수와 `NIRVANA_PACKAGES_TOKEN` Secret을 사용합니다. 로컬 빌드에서도 같은 이름의 환경변수를 사용합니다.
+Gradle과 Docker 빌드는 `com.nirvana:nirvana-internal-auth-filter:0.1.1`을 GitHub Packages에서 받습니다. Actions의 `NIRVANA_PACKAGES_USER` 변수와 `NIRVANA_PACKAGES_TOKEN` Secret을 사용합니다. 로컬 빌드에서도 같은 이름의 환경변수를 사용합니다.
 
-실행 환경에는 Gateway와 같은 32자 이상의 `INTERNAL_TOKEN_SECRET`을 설정합니다. 서비스 간 `/internal/**` 요청에는 `X-Internal-Token`을 전달합니다.
+실행 환경에는 Gateway와 같은 32자 이상의 `INTERNAL_TOKEN_SECRET`을 설정합니다. 서비스 간 `/internal/**` 요청은 인증하지 않으므로 `X-Internal-Token`을 붙이지 않습니다(결정 34).

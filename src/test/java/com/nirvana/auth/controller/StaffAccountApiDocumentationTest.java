@@ -110,20 +110,28 @@ class StaffAccountApiDocumentationTest extends ApiDocumentationTestSupport {
         verify(staffAccounts, never()).delete(any());
     }
 
+    // 결정 34: 서비스 간 호출은 헤더 없이 온다
     @Test
-    void rejectsMissingServiceToken() throws Exception {
-        expectError(mvc.perform(delete(PATH + "/" + STAFF)), 401, "INVALID_INTERNAL_TOKEN");
+    void acceptsServiceCallWithoutInternalToken() throws Exception {
+        mvc.perform(delete(PATH + "/" + STAFF)).andExpect(status().isNoContent());
+        verify(staffAccounts).delete(STAFF);
+    }
+
+    // 헤더를 붙였다면 Gateway 요청과 같이 검증한다
+    @Test
+    void rejectsWrongInternalToken() throws Exception {
+        expectError(mvc.perform(delete(PATH + "/" + STAFF)
+                .header(InternalAuthFilter.INTERNAL_TOKEN, "wrong-" + TestInternalTokens.SECRET)),
+                401, "INVALID_INTERNAL_TOKEN");
         verify(staffAccounts, never()).delete(any());
     }
 
     private ResultActions deleteStaff(String staffUuid) throws Exception {
-        return mvc.perform(delete(PATH + "/" + staffUuid)
-                .header(InternalAuthFilter.INTERNAL_TOKEN, TestInternalTokens.SECRET));
+        return mvc.perform(delete(PATH + "/" + staffUuid));
     }
 
     private ResultActions create(String body, String idempotencyKey) throws Exception {
-        var request = post(PATH).contentType(MediaType.APPLICATION_JSON).content(body)
-                .header(InternalAuthFilter.INTERNAL_TOKEN, TestInternalTokens.SECRET);
+        var request = post(PATH).contentType(MediaType.APPLICATION_JSON).content(body);
         if (idempotencyKey != null) {
             request.header("Idempotency-Key", idempotencyKey);
         }

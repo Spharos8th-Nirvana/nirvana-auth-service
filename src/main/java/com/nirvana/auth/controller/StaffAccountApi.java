@@ -11,10 +11,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 
-@Tag(name = "Internal - Staff Account", description = "Member가 호출하는 직원 운영자 계정 내부 API. X-Internal-Token 필요")
+@Tag(name = "Internal - Staff Account", description = "Member가 내부망에서 직접 호출하는 직원 운영자 계정 API. Gateway 라우팅 대상에서 제외되며 사용자 Access Token은 사용하지 않습니다.")
 interface StaffAccountApi {
     @Operation(summary = "직원 계정 생성",
-            description = "OWNER의 직원 추가 요청으로 ACTIVE 운영자 계정을 만들고 직원 이름을 저장합니다(AUTH-65~67). "
+            description = "접근 권한 · Member 내부 호출. OWNER의 직원 추가 요청으로 ACTIVE 운영자 계정을 만들고 직원 이름을 저장합니다(AUTH-65~67). "
                     + "같은 Idempotency-Key로 다시 보내면 처음 만든 계정을 돌려줍니다. 키는 24시간 보관합니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공(재시도 포함)",
@@ -33,7 +33,7 @@ interface StaffAccountApi {
             CreateStaffAccountRequest request);
 
     @Operation(summary = "직원 계정 삭제",
-            description = "소속 해제된 직원 계정을 Hard Delete하고 모든 세션을 끊습니다(AUTH-68·69). "
+            description = "접근 권한 · Member 내부 호출. 소속 해제된 직원 계정을 Hard Delete하고 모든 세션을 끊습니다(AUTH-68·69). "
                     + "끊긴 세션은 기존 Access Token과 Refresh Token을 쓸 수 없습니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "삭제 성공"),

@@ -89,6 +89,11 @@ public class OperatorAccount {
         this.email = Objects.requireNonNull(email, "email");
     }
 
+    /** 이름을 바꾼다 (AUTH-106). 형식 검증은 호출한 쪽이 한다. */
+    public void changeName(String name) {
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
     /** 로그인 비밀번호 해시. 운영자는 항상 비밀번호가 있지만 공통 로그인 흐름에 맞춰 Optional로 준다. */
     public Optional<String> passwordHash() {
         return Optional.ofNullable(passwordHash);
