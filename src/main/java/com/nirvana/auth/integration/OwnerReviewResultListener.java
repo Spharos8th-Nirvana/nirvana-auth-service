@@ -51,11 +51,16 @@ class OwnerReviewResultListener {
             throw new InvalidKafkaEventException();
         }
         UUID eventId = readUuid(event.path("eventId"));
-        UUID operatorUuid = readUuid(event.path("payload").path("operatorUuid"));
+        JsonNode payload = event.path("payload");
+        UUID operatorUuid = readUuid(payload.path("operatorUuid"));
         if (!operatorUuid.toString().equals(key)) {
             throw new InvalidKafkaEventException();
         }
-        results.apply(eventId, operatorUuid, decision);
+        JsonNode reason = payload.path("rejectReason");
+        if (!reason.isMissingNode() && !reason.isNull() && !reason.isString()) {
+            throw new InvalidKafkaEventException();
+        }
+        results.apply(eventId, operatorUuid, decision, reason.isString() ? reason.stringValue() : null);
     }
 
     private static UUID readUuid(JsonNode node) {

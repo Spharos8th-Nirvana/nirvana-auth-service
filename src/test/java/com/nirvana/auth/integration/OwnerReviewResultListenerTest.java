@@ -24,12 +24,12 @@ class OwnerReviewResultListenerTest {
         UUID eventId = UUID.randomUUID();
         UUID operatorUuid = UUID.randomUUID();
         var body = """
-                {"eventId":"%s","eventType":"%s","schemaVersion":1,"payload":{"operatorUuid":"%s"}}
+                {"eventId":"%s","eventType":"%s","schemaVersion":1,"payload":{"operatorUuid":"%s","rejectReason":"서류 확인 필요"}}
                 """.formatted(eventId, decision.eventType(), operatorUuid);
 
         listener.receive(new ConsumerRecord<>("owner-reviews", 0, 0L, operatorUuid.toString(), body));
 
-        verify(results).apply(eventId, operatorUuid, decision);
+        verify(results).apply(eventId, operatorUuid, decision, "서류 확인 필요");
     }
 
     @Test
@@ -38,6 +38,19 @@ class OwnerReviewResultListenerTest {
                 "{\"eventType\":\"BusinessRejected\",\"schemaVersion\":1}");
 
         assertThatThrownBy(() -> listener.receive(record)).isInstanceOf(InvalidKafkaEventException.class);
+        verifyNoInteractions(results);
+    }
+
+    @Test
+    void rejectsNonStringRejectionReason() {
+        UUID operatorUuid = UUID.randomUUID();
+        var body = """
+                {"eventId":"%s","eventType":"BusinessRejected","schemaVersion":1,
+                 "payload":{"operatorUuid":"%s","rejectReason":42}}
+                """.formatted(UUID.randomUUID(), operatorUuid);
+
+        assertThatThrownBy(() -> listener.receive(new ConsumerRecord<>("owner-reviews", 0, 0L,
+                operatorUuid.toString(), body))).isInstanceOf(InvalidKafkaEventException.class);
         verifyNoInteractions(results);
     }
 

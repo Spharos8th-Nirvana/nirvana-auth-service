@@ -121,7 +121,8 @@ Temple 계약 제안은 다음과 같습니다.
 - Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID이며, 제안된 인증 헤더는 `X-Temple-Service-Token`입니다.
 - Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
 - 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
-- Temple 결과 소비는 `OWNER_REVIEW_EVENTS_ENABLED=true`와 합의한 `OWNER_REVIEW_RESULT_TOPIC`을 설정한 뒤 사용합니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, `payload.operatorUuid`를 사용합니다.
+- Temple 결과 소비는 발행자가 배포된 뒤 `OWNER_REVIEW_EVENTS_ENABLED=true`로 활성화합니다. 구독 토픽 기본값은 `nirvana.temple.business-review-decided`이며 `OWNER_REVIEW_RESULT_TOPIC`으로 변경할 수 있습니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, payload.operatorUuid와 선택 필드 payload.rejectReason을 사용합니다.
+- 반려된 대기 계정의 삭제가 커밋되면 Auth가 가입 이메일로 결과와 제공된 반려 사유를 발송합니다. 메일 오류는 이벤트 ID로 ERROR 로그를 남기며 재발송하지 않습니다.
 - 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
 
 ### 직원 계정
