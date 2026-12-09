@@ -1,5 +1,6 @@
 package com.nirvana.auth.integration;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -61,30 +62,35 @@ class ProfileCreatedListenerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"schemaVersion\":2", "\"schemaVersion\":\"1\"", "\"schemaVersion\":null"})
-    void skipsUnknownSchemaVersion(String schemaVersion) {
-        listener.receive(record(USER_UUID.toString(), ENVELOPE.replace("\"schemaVersion\":1", schemaVersion)));
+    @ValueSource(strings = {"2", "\"1\"", "null"})
+    void rejectsUnknownSchemaVersion(String schemaVersion) {
+        assertInvalid(record(USER_UUID.toString(), ENVELOPE.replace("\"schemaVersion\":1",
+                "\"schemaVersion\":" + schemaVersion)));
+    }
+
+    @Test
+    void rejectsMissingFieldsAndMalformedMessages() {
+        assertInvalid(record(USER_UUID.toString(), ENVELOPE.replace("\"eventId\"", "\"unknown\"")));
+        assertInvalid(record(USER_UUID.toString(), ENVELOPE.replace("\"requestEventId\"", "\"unknown\"")));
+        assertInvalid(record(USER_UUID.toString(), ENVELOPE.replace("\"payload\"", "\"unknown\"")));
+        assertInvalid(record(USER_UUID.toString(), "not json"));
+        assertInvalid(record(USER_UUID.toString(), null));
+    }
+
+    @Test
+    void ignoresOtherEventType() {
+        listener.receive(record(USER_UUID.toString(), ENVELOPE.replace("ProfileCreated", "ProfileDeleted")));
 
         verifyNoInteractions(accounts);
     }
 
     @Test
-    void skipsEnvelopeWithMissingFieldsOrNonObjectPayload() {
-        listener.receive(record(USER_UUID.toString(), ENVELOPE.replace(
-                "\"requestEventId\":\"" + REQUEST_EVENT_ID + "\"", "\"otherField\":\"x\"")));
-        listener.receive(record(USER_UUID.toString(), """
-                {"eventId":"%s","eventType":"ProfileCreated","schemaVersion":1,"payload":"x"}
-                """.formatted(EVENT_ID)));
-        listener.receive(record(USER_UUID.toString(), "not json"));
-
-        verifyNoInteractions(accounts);
+    void rejectsKeyMismatch() {
+        assertInvalid(record(REQUEST_EVENT_ID.toString(), ENVELOPE));
     }
 
-    @Test
-    void skipsOtherEventTypeAndKeyMismatch() {
-        listener.receive(record(USER_UUID.toString(), ENVELOPE.replace("\"ProfileCreated\"", "\"ProfileDeleted\"")));
-        listener.receive(record(REQUEST_EVENT_ID.toString(), ENVELOPE));
-
+    private void assertInvalid(ConsumerRecord<String, String> record) {
+        assertThatThrownBy(() -> listener.receive(record)).isInstanceOf(InvalidKafkaEventException.class);
         verifyNoInteractions(accounts);
     }
 

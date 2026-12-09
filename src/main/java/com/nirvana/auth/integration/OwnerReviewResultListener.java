@@ -1,61 +1,71 @@
 package com.nirvana.auth.integration;
 
-import com.nirvana.auth.dto.event.EventEnvelope;
 import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.OwnerReviewResultService.Decision;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "auth.owner-review.events-enabled", havingValue = "true")
 class OwnerReviewResultListener {
-    private static final TypeReference<EventEnvelope<ReviewResult>> EVENT_TYPE = new TypeReference<>() {};
     private final ObjectMapper json;
     private final OwnerReviewResultService results;
 
     @KafkaListener(topics = "${auth.owner-review.result-topic}", groupId = "${auth.owner-review.result-group-id}")
     void receive(ConsumerRecord<String, String> record) {
-        if (record.value() == null) {
-            return;
+        JsonNode event = read(record.value());
+        JsonNode type = event.path("eventType");
+        if (!type.isString() || type.stringValue().isBlank()) {
+            throw new InvalidKafkaEventException();
         }
-        EventEnvelope<ReviewResult> event;
-        UUID eventId;
-        try {
-            event = json.readValue(record.value(), EVENT_TYPE);
-            if (event == null || event.eventId() == null || event.payload() == null
-                    || event.payload().operatorUuid() == null || event.schemaVersion() != 1) {
-                logInvalidRecord(record);
-                return;
-            }
-            eventId = UUID.fromString(event.eventId());
-        } catch (JacksonException | IllegalArgumentException exception) {
-            logInvalidRecord(record);
-            return;
-        }
-
         for (Decision decision : Decision.values()) {
-            if (decision.eventType().equals(event.eventType())) {
-                results.apply(eventId, event.payload().operatorUuid(), decision);
+            if (decision.eventType().equals(type.stringValue())) {
+                apply(record.key(), event, decision);
                 return;
             }
         }
     }
 
-    private void logInvalidRecord(ConsumerRecord<String, String> record) {
-        log.warn("Discarding invalid owner review result. topic={} partition={} offset={}",
-                record.topic(), record.partition(), record.offset());
+    private JsonNode read(String value) {
+        if (value == null) {
+            throw new InvalidKafkaEventException();
+        }
+        try {
+            return json.readTree(value);
+        } catch (JacksonException exception) {
+            throw new InvalidKafkaEventException();
+        }
     }
 
-    private record ReviewResult(UUID operatorUuid) {
+    private void apply(String key, JsonNode event, Decision decision) {
+        JsonNode version = event.path("schemaVersion");
+        if (!version.isIntegralNumber() || version.asLong() != 1) {
+            throw new InvalidKafkaEventException();
+        }
+        UUID eventId = readUuid(event.path("eventId"));
+        UUID operatorUuid = readUuid(event.path("payload").path("operatorUuid"));
+        if (!operatorUuid.toString().equals(key)) {
+            throw new InvalidKafkaEventException();
+        }
+        results.apply(eventId, operatorUuid, decision);
+    }
+
+    private static UUID readUuid(JsonNode node) {
+        if (!node.isString() || node.stringValue().length() != 36) {
+            throw new InvalidKafkaEventException();
+        }
+        try {
+            return UUID.fromString(node.stringValue());
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidKafkaEventException();
+        }
     }
 }
