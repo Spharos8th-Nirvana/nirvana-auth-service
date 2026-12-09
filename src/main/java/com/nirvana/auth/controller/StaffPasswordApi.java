@@ -12,7 +12,7 @@ import java.util.UUID;
 
 interface StaffPasswordApi {
     @Operation(summary = "직원 비밀번호 초기화",
-            description = "사찰 OWNER가 본인 사찰 직원의 새 비밀번호를 정합니다(AUTH-70). Member의 최신 소속으로 "
+            description = "추가 권한 · 본인 사찰의 OWNER. 사찰 OWNER가 본인 사찰 직원의 새 비밀번호를 정합니다(AUTH-70). Member의 최신 소속으로 "
                     + "호출자가 OWNER인지, 대상이 같은 사찰의 OWNER 아닌 직원인지 확인합니다. 새 비밀번호는 가입과 같은 "
                     + "정책(8~64자, 대·소문자·숫자·!@#$%^&* 중 3종류 이상, UTF-8 72바이트 이하)을 따릅니다. "
                     + "바꾼 뒤 그 직원의 로그인 세션을 모두 끊습니다.")
