@@ -27,7 +27,7 @@ class UserAccountUpdateTest {
     private final UserAccountRepository accounts = mock(UserAccountRepository.class);
     private final UserAccountService service = new UserAccountService(accounts, mock(MarketingConsentService.class),
             mock(OutboxEventRepository.class), mock(ProcessedEventRepository.class), JsonMapper.builder().build(),
-            new BCryptPasswordEncoder(4));
+            new BCryptPasswordEncoder(4), mock(com.nirvana.auth.repository.SocialAccountRepository.class));
 
     @Test
     void replacesPhoneAndGender() {

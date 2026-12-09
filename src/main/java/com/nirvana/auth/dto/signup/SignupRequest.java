@@ -1,7 +1,5 @@
 package com.nirvana.auth.dto.signup;
 
-import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -35,10 +33,6 @@ public record SignupRequest(
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull UUID verificationToken
 ) {
 
-    private static final Set<String> COUNTRY_CODES = Set.of(Locale.getISOCountries());
-    private static final java.util.regex.Pattern HANGUL =
-            java.util.regex.Pattern.compile("\\p{IsHangul}");
-
     public SignupRequest {
         emailMarketingAgree = Boolean.TRUE.equals(emailMarketingAgree);
         smsMarketingAgree = Boolean.TRUE.equals(smsMarketingAgree);
@@ -59,13 +53,7 @@ public record SignupRequest(
     @JsonIgnore
     @AssertTrue(message = "이름은 선택한 국가의 이름 형식에 맞아야 합니다.")
     public boolean isNameValid() {
-        if (name == null || name.isBlank()) {
-            return true;
-        }
-        if ("KR".equalsIgnoreCase(countryCode)) {
-            return name.matches("[가-힣]+");
-        }
-        return NamePolicy.matchesCommonRule(name) && (countryCode == null || !HANGUL.matcher(name).find());
+        return NamePolicy.matchesCountryRule(name, countryCode);
     }
 
     @JsonIgnore
@@ -83,7 +71,7 @@ public record SignupRequest(
     @JsonIgnore
     @AssertTrue(message = "지원하는 ISO 국가 코드를 입력해주세요.")
     public boolean isCountryCodeValid() {
-        return countryCode == null || COUNTRY_CODES.contains(countryCode.toUpperCase(Locale.ROOT));
+        return NamePolicy.isSupportedCountry(countryCode);
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.nirvana.auth.service;
 
 import com.nirvana.auth.domain.OutboxEvent;
+import com.nirvana.auth.domain.SocialProvider;
+import com.nirvana.auth.repository.SocialAccountRepository;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.account.AccountDetails;
 import com.nirvana.auth.dto.account.UpdateMyAccountCommand;
@@ -36,6 +38,7 @@ public class UserAccountService {
     private final ProcessedEventRepository processedEvents;
     private final ObjectMapper json;
     private final PasswordEncoder passwordEncoder;
+    private final SocialAccountRepository socialAccounts;
 
     @Transactional(timeout = 30)
     public SignupResult register(SignupCommand command) {
@@ -47,6 +50,10 @@ public class UserAccountService {
                 .gender(command.gender())
                 .requiredTermsAgreedAt(now)
                 .build();
+        return persistRegistration(command, account, now);
+    }
+
+    private SignupResult persistRegistration(SignupCommand command, UserAccount account, LocalDateTime now) {
         accounts.save(account);
         marketingConsents.recordSignup(account, command.emailMarketingAgree(), command.smsMarketingAgree(), now);
 
@@ -57,6 +64,15 @@ public class UserAccountService {
         outbox.save(new OutboxEvent(event.eventId(), "USER", account.getUuid(), event.eventType(),
                 json.writeValueAsString(event), now));
         return new SignupResult(account.getUuid(), account.getStatus());
+    }
+
+    @Transactional(timeout = 30)
+    public SignupResult registerSocial(SignupCommand command, SocialProvider provider, String subject) {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        var account = UserAccount.social(command.email(), command.phone(), command.gender(), now);
+        var result = persistRegistration(command, account, now);
+        socialAccounts.insert(UUID.randomUUID().toString(), account.getUuid(), provider, subject);
+        return result;
     }
 
     public Optional<AccountDetails> findAccount(String uuid) {
