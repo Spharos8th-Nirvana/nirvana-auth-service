@@ -26,9 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth/me")
 @RequiredArgsConstructor
-public class EmailChangeController {
+public class EmailChangeController implements EmailChangeApi {
     private final EmailChangeService emailChange;
 
+    @Override
     @PostMapping("/email-verification/send")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void send(@Parameter(hidden = true) @LoginAccount CurrentAccount user,
@@ -36,6 +37,7 @@ public class EmailChangeController {
         emailChange.sendCode(user.accountId().toString(), request.email());
     }
 
+    @Override
     @PostMapping("/email-verification/verify")
     public ApiResponse<VerificationResponse> verify(@Parameter(hidden = true) @LoginAccount CurrentAccount user,
                                                     @Valid @RequestBody VerifyEmailChangeCodeRequest request) {
@@ -43,6 +45,7 @@ public class EmailChangeController {
                 emailChange.verifyCode(user.accountId().toString(), request.email(), request.code())));
     }
 
+    @Override
     @PatchMapping("/email")
     public ApiResponse<EmailResponse> change(@Parameter(hidden = true) @LoginAccount CurrentAccount user,
                                             @Valid @RequestBody ChangeEmailRequest request) {

@@ -21,15 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth/me/withdrawal")
 @RequiredArgsConstructor
-public class WithdrawalController {
+public class WithdrawalController implements WithdrawalApi {
     private final WithdrawalService withdrawals;
 
+    @Override
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<WithdrawalService.Requested> request(@Parameter(hidden = true) @LoginAccount CurrentAccount user) {
         return ApiResponse.ok(withdrawals.request(user.accountId().toString()));
     }
 
+    @Override
     @DeleteMapping
     public ApiResponse<Cancelled> cancel(@Parameter(hidden = true) @LoginAccount CurrentAccount user) {
         return ApiResponse.ok(new Cancelled(withdrawals.cancel(user.accountId().toString())));

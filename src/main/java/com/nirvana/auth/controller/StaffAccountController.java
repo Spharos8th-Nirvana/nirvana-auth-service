@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Member가 부르는 직원 계정 내부 API. 내부망에서 서비스 토큰으로 인증한다. */
+/** Member가 부르는 직원 계정 내부 API. 내부망에서 직접 호출한다. */
 @RestController
 @RequiredArgsConstructor
 public class StaffAccountController implements StaffAccountApi {
