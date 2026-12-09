@@ -76,7 +76,7 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 ### 가입 후 프로필 생성 이벤트
 
-- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 실패하면 `nextAttemptAt` 이후 다시 시도합니다.
+- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 1~9번째 실패 후에는 `nextAttemptAt` 이후 다시 시도합니다. 10번째 실패에서 `FAILED`로 전환하고 ERROR 로그를 남깁니다. 원인을 해결한 뒤 해당 행의 `attemptCount`를 0으로 초기화하고 `nextAttemptAt`을 현재 UTC 시각으로 지정해 `PENDING`으로 되돌리면 재발행할 수 있습니다.
 - Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_PROFILE_CREATION_REQUESTED_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.profile-creation-requested`이고 파티션 키는 사용자 UUID입니다. 예전 토픽 `nirvana.auth.user`(`AUTH_USER_TOPIC`)는 쓰지 않습니다.
 - `aws`를 포함해 가입을 제공하는 환경에는 Kafka와 Member 연결이 필요합니다. 프로필 완료 리스너는 기본 활성화되며, 전체 가입 흐름을 검증하려면 가입 후 계정이 `ACTIVE`로 전환되는지 확인합니다. `AUTH_PROFILE_COMPLETION_ENABLED=false`는 완료 이벤트 소비가 필요 없는 환경에서 사용합니다.
 - 이벤트는 공통 봉투(AUTH-102, `schemaVersion` 1)로 보내고 `payload`에는 `userUuid`, `name`, `countryCode`(국가 미선택이면 null)가 들어갑니다. outbox `eventId`는 봉투 `eventId`와 같습니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
