@@ -19,6 +19,8 @@ public enum ErrorCode {
     INVALID_EMAIL_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "이메일 인증을 다시 진행해주세요."),
     EMAIL_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 인증번호를 다시 요청해주세요."),
     EMAIL_DELIVERY_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했습니다. 잠시 후 다시 요청해주세요."),
+    SOCIAL_AUTH_FAILED(HttpStatus.BAD_REQUEST, "소셜 인증을 완료하지 못했습니다."),
+    INVALID_SOCIAL_SIGNUP_TOKEN(HttpStatus.BAD_REQUEST, "소셜 가입 정보가 만료되었거나 이미 사용되었습니다."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 제한된 계정입니다."),
     INVALID_ACCOUNT_STATUS(HttpStatus.CONFLICT, "현재 계정 상태에서는 탈퇴를 신청하거나 취소할 수 없습니다."),

@@ -23,7 +23,7 @@ class UserAccountActivationTest {
     private final ProcessedEventRepository processedEvents = mock(ProcessedEventRepository.class);
     private final UserAccountService service = new UserAccountService(accounts,
             mock(MarketingConsentService.class), mock(OutboxEventRepository.class),
-            processedEvents, JsonMapper.builder().build(), mock(PasswordEncoder.class));
+            processedEvents, JsonMapper.builder().build(), mock(PasswordEncoder.class), mock(com.nirvana.auth.repository.SocialAccountRepository.class));
     private final UUID eventId = UUID.randomUUID();
     private final UUID userUuid = UUID.randomUUID();
 

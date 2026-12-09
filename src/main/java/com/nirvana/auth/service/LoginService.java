@@ -1,6 +1,9 @@
 package com.nirvana.auth.service;
 
 import com.nirvana.auth.domain.AccountType;
+import com.nirvana.auth.domain.SocialProvider;
+import com.nirvana.auth.repository.SocialAccountRepository;
+import java.util.Optional;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.login.LoginCommand;
 import com.nirvana.auth.dto.login.LoginResult;
@@ -30,6 +33,7 @@ public class LoginService {
     private final UserAccountRepository accounts;
     private final PasswordAuthenticator authenticator;
     private final SessionService sessions;
+    private final SocialAccountRepository socialAccounts;
 
     // Keep the account locked through session creation, so a password change cannot miss this session.
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 10)
@@ -38,6 +42,18 @@ public class LoginService {
                 email -> accounts.findByEmailActiveForSession(email)
                         .filter(found -> found.getStatus() != UserAccount.Status.WITHDRAWN),
                 UserAccount::getEmail, UserAccount::passwordHash);
+        return startSession(account);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 10)
+    public Optional<LoginResult> loginWithSocialIdentity(SocialProvider provider, String subject) {
+        return socialAccounts.findAccountUuid(provider, subject)
+                .flatMap(accounts::findByUuidForUpdate)
+                .filter(account -> account.getStatus() != UserAccount.Status.WITHDRAWN)
+                .map(this::startSession);
+    }
+
+    private LoginResult startSession(UserAccount account) {
         if (BLOCKED.contains(account.getStatus())) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }

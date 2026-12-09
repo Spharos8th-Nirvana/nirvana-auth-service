@@ -76,15 +76,25 @@ public class UserAccount {
             Gender gender,
             LocalDateTime requiredTermsAgreedAt
     ) {
+        return create(email, Objects.requireNonNull(passwordHash, "passwordHash"), phone, gender,
+                requiredTermsAgreedAt, SignupType.GENERAL);
+    }
+
+    public static UserAccount social(String email, String phone, Gender gender, LocalDateTime requiredTermsAgreedAt) {
+        return create(email, null, phone, gender, requiredTermsAgreedAt, SignupType.SOCIAL);
+    }
+
+    private static UserAccount create(String email, String passwordHash, String phone, Gender gender,
+            LocalDateTime requiredTermsAgreedAt, SignupType signupType) {
         UserAccount account = new UserAccount();
         account.uuid = UUID.randomUUID().toString();
         account.email = Objects.requireNonNull(email, "email");
-        account.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+        account.passwordHash = passwordHash;
         account.phone = Objects.requireNonNull(phone, "phone");
         account.gender = gender;
         account.requiredTermsAgreedAt =
                 Objects.requireNonNull(requiredTermsAgreedAt, "requiredTermsAgreedAt");
-        account.signupType = SignupType.GENERAL;
+        account.signupType = signupType;
         account.status = Status.PENDING_REGISTRATION;
         return account;
     }

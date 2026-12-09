@@ -1,5 +1,7 @@
 package com.nirvana.auth.dto;
 
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -10,6 +12,23 @@ public final class NamePolicy {
 
     private static final Pattern INTERNATIONAL_NAME =
             Pattern.compile("[\\p{L}\\p{M}'’.-]+(?: +[\\p{L}\\p{M}'’.-]+)*");
+
+    private static final Set<String> COUNTRY_CODES = Set.of(Locale.getISOCountries());
+    private static final Pattern HANGUL = Pattern.compile("\\p{IsHangul}");
+
+    public static boolean isSupportedCountry(String countryCode) {
+        return countryCode == null || COUNTRY_CODES.contains(countryCode.toUpperCase(Locale.ROOT));
+    }
+
+    public static boolean matchesCountryRule(String name, String countryCode) {
+        if (name == null || name.isBlank()) {
+            return true;
+        }
+        if ("KR".equalsIgnoreCase(countryCode)) {
+            return name.matches("[가-힣]+");
+        }
+        return matchesCommonRule(name) && (countryCode == null || !HANGUL.matcher(name).find());
+    }
 
     private NamePolicy() {
     }

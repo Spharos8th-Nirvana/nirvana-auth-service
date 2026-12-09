@@ -18,6 +18,7 @@ import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.LoginAttemptRedisRepository;
 import com.nirvana.auth.repository.UserAccountRepository;
+import com.nirvana.auth.repository.SocialAccountRepository;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,7 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LoginService(accounts, new PasswordAuthenticator(attempts, ENCODER), sessions);
+        service = new LoginService(accounts, new PasswordAuthenticator(attempts, ENCODER), sessions, mock(SocialAccountRepository.class));
         when(sessions.start(anyString(), any())).thenReturn(TOKENS);
     }
 

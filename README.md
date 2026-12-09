@@ -24,6 +24,24 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 개발과 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참고하세요.
 
+## 소셜 로그인과 회원가입
+
+Auth 일반 회원용 OAuth입니다. 제공자별 앱에서 프론트 콜백 주소를 등록하고 아래 환경변수를 설정합니다.
+
+| 제공자 | 클라이언트 ID | 클라이언트 시크릿 | 프론트 콜백 주소 |
+| --- | --- | --- | --- |
+| 카카오 | `AUTH_SOCIAL_KAKAO_CLIENT_ID` | `AUTH_SOCIAL_KAKAO_CLIENT_SECRET` | `AUTH_SOCIAL_KAKAO_REDIRECT_URI` |
+| 네이버 | `AUTH_SOCIAL_NAVER_CLIENT_ID` | `AUTH_SOCIAL_NAVER_CLIENT_SECRET` | `AUTH_SOCIAL_NAVER_REDIRECT_URI` |
+| 구글 | `AUTH_SOCIAL_GOOGLE_CLIENT_ID` | `AUTH_SOCIAL_GOOGLE_CLIENT_SECRET` | `AUTH_SOCIAL_GOOGLE_REDIRECT_URI` |
+
+카카오 앱은 REST API 키와 클라이언트 시크릿을 사용합니다. 제공자 로그인 버튼을 연결할 때 다음 순서로 요청합니다.
+
+1. 프론트는 암호학적 난수 32바이트를 소문자 16진수 `browserVerifier`로 만들고 현재 탭의 `sessionStorage`에 저장합니다. 그 64자 문자열의 SHA-256을 소문자 16진수로 인코딩해 `browserChallenge`로 사용합니다.
+2. 같은 탭을 `GET /api/v1/auth/social/{provider}/authorize?browserChallenge=...`로 이동합니다. `provider`는 `KAKAO`, `NAVER`, `GOOGLE` 중 하나입니다. Auth가 5분 유효한 OAuth state를 생성하고 제공자 로그인 화면으로 리다이렉트합니다.
+3. 프론트 콜백은 URL에서 `code`와 `state`를 읽고 URL에서 제거합니다. 탭에 저장해 둔 `browserVerifier`와 함께 `POST /api/v1/auth/social/{provider}/callback` 본문으로 보내고 사용한 검증값은 지웁니다.
+4. 기존 회원은 일반 로그인과 같은 토큰 응답을 받습니다. 신규 회원은 10분 유효한 `socialSignupToken`과 제공자가 반환한 이메일을 받습니다. `POST /api/v1/auth/signup/social`에 가입 토큰, 이메일, 이름, 숫자로만 된 국내 휴대전화 번호와 필수 약관 동의를 보냅니다. 네이버가 반환한 이메일 또는 카카오·구글이 인증한 이메일과 가입 이메일이 정확히 일치하면 서비스 이메일 인증을 생략합니다. 이메일을 받지 못했거나 사용자가 다른 이메일을 입력하면 서비스 이메일 인증이 필요합니다. 이메일 인증이 필요하면 기존 가입 이메일 인증 API로 발급받은 `verificationToken`을 같이 보냅니다.
+5. 이미 사용 중인 이메일에는 `409 EMAIL_ALREADY_USED`를 반환합니다. 가입 완료 계정의 Member 프로필은 기존 가입과 같은 이벤트 흐름으로 생성됩니다.
+
 ## 로그인 토큰 서명 키 (RS256)
 
 Auth는 Access Token을 RSA 개인키로 서명하고, Gateway는 짝이 되는 공개키로 검증합니다. **키가 설정되지 않으면 Auth는 기동하지 않습니다.** 키 파일(`*.pem`)은 커밋하지 않습니다.

@@ -31,7 +31,7 @@ class UserAccountServiceTest {
     private final OutboxEventRepository outbox = mock(OutboxEventRepository.class);
     private final UserAccountService service = new UserAccountService(accounts,
             new MarketingConsentService(marketingConsents, accounts, outbox, json), outbox,
-            mock(ProcessedEventRepository.class), json, new BCryptPasswordEncoder(4));
+            mock(ProcessedEventRepository.class), json, new BCryptPasswordEncoder(4), mock(com.nirvana.auth.repository.SocialAccountRepository.class));
 
     @BeforeEach
     void returnSavedConsent() {
