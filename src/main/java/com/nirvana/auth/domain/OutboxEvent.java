@@ -19,7 +19,7 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "outboxEvents")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OutboxEvent {
-    private static final int MAX_RETRIES = 10;
+    private static final int MAX_PUBLISH_FAILURES = 10;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -82,7 +82,7 @@ public class OutboxEvent {
     public boolean recordPublishFailure(LocalDateTime now, String errorType) {
         attemptCount++;
         lastError = errorType;
-        if (attemptCount > MAX_RETRIES) {
+        if (attemptCount >= MAX_PUBLISH_FAILURES) {
             status = Status.FAILED;
             return true;
         }

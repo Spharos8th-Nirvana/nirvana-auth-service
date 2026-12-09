@@ -68,14 +68,20 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 가입 요청에는 닉네임을 입력하지 않습니다. Auth는 MySQL에 `PENDING_REGISTRATION` 계정과 `ProfileCreationRequested` 이벤트를 함께 저장한 뒤 `201 Created`와 `data.userUuid`, `data.status`(`PENDING_REGISTRATION`)를 반환합니다. Auth는 Member의 `ProfileCreated` 이벤트를 받으면 대기 계정을 `ACTIVE`로 전환합니다. 이벤트의 `eventId`는 같은 트랜잭션에서 `processedEvents`에 기록해, 같은 이벤트가 다시 와도 한 번만 반영합니다. `eventId`가 없는 이전 형식 이벤트는 기록 없이 반영하며, 전환은 `PENDING_REGISTRATION`일 때만 일어납니다.
 
+### Kafka 소비 실패 처리
+
+- 프로필 완료와 운영자 심사 결과 소비에서 형식 오류는 즉시 DLT로 보냅니다. DB 등 일시 오류는 1초부터 두 배씩, 최대 60초 간격으로 누적 대기 10분까지 재시도합니다.
+- DLT는 `nirvana.dlt.{컨슈머 그룹}`입니다. 기본 그룹 기준 `nirvana.dlt.auth-profile-completion`과 `nirvana.dlt.auth-owner-review`를 원본과 같은 파티션 수로 미리 생성합니다. DLT 발행이 실패하면 원본 오프셋은 커밋하지 않습니다.
+- 원인을 해결한 뒤 원본 토픽에 기존 키와 본문으로 재발행합니다. 처리된 eventId는 중복 반영을 막습니다.
+
 ### 가입 후 프로필 생성 이벤트
 
-- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 실패하면 `nextAttemptAt` 이후 다시 시도합니다.
+- 기존 Auth DDL의 `outboxEvents` 테이블을 사용합니다. 발행기는 Kafka 전송에 성공하면 이벤트를 `PUBLISHED`로 표시하고, 1~9번째 실패 후에는 `nextAttemptAt` 이후 다시 시도합니다. 10번째 실패에서 `FAILED`로 전환하고 ERROR 로그를 남깁니다. 원인을 해결한 뒤 해당 행의 `attemptCount`를 0으로 초기화하고 `nextAttemptAt`을 현재 UTC 시각으로 지정해 `PENDING`으로 되돌리면 재발행할 수 있습니다.
 - Kafka 연결은 `KAFKA_BOOTSTRAP_SERVERS`, 발행 토픽은 `AUTH_PROFILE_CREATION_REQUESTED_TOPIC`, 완료 이벤트 토픽은 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 발행 토픽 기본값은 `nirvana.auth.profile-creation-requested`이고 파티션 키는 사용자 UUID입니다. 예전 토픽 `nirvana.auth.user`(`AUTH_USER_TOPIC`)는 쓰지 않습니다.
 - `aws`를 포함해 가입을 제공하는 환경에는 Kafka와 Member 연결이 필요합니다. 프로필 완료 리스너는 기본 활성화되며, 전체 가입 흐름을 검증하려면 가입 후 계정이 `ACTIVE`로 전환되는지 확인합니다. `AUTH_PROFILE_COMPLETION_ENABLED=false`는 완료 이벤트 소비가 필요 없는 환경에서 사용합니다.
 - 이벤트는 공통 봉투(AUTH-102, `schemaVersion` 1)로 보내고 `payload`에는 `userUuid`, `name`, `countryCode`(국가 미선택이면 null)가 들어갑니다. outbox `eventId`는 봉투 `eventId`와 같습니다. Member가 이벤트를 받아 기본 닉네임과 프로필을 생성하는 계약입니다.
 - 새 토픽과 두 메시지 형식을 수신하는 Member 버전(#76)을 먼저 배포합니다. 전환 시 기존 outbox에 남아 있는 평면 형식 이벤트도 같은 eventId로 새 토픽에 발행됩니다.
-- 완료 이벤트(`ProfileCreated`)는 공통 봉투(AUTH-102)로 받습니다. `eventId`는 최상위에서, `userUuid`·`requestEventId`는 `payload`에서 읽고 `schemaVersion`은 1만 받습니다. Member가 봉투로 전환하는 동안에는 `payload`가 없는 이전 평면 형식도 받습니다. 형식이 잘못됐거나 레코드 키가 `userUuid`와 다르면 위치를 로그에 남기고 건너뜁니다.
+- 완료 이벤트(`ProfileCreated`)는 공통 봉투(AUTH-102)로 받습니다. `eventId`는 최상위에서, `userUuid`·`requestEventId`는 `payload`에서 읽고 `schemaVersion`은 1만 받습니다. Member가 봉투로 전환하는 동안에는 `payload`가 없는 이전 평면 형식도 받습니다. 형식이 잘못됐거나 레코드 키가 `userUuid`와 다르면 DLT로 보냅니다.
 - 완료 이벤트 토픽은 양쪽에서 `MEMBER_PROFILE_COMPLETED_TOPIC`으로 설정합니다. 기본값은 `nirvana.member.profile-created`입니다. Auth 소비자 그룹 기본값은 `auth-profile-completion`이며 `AUTH_PROFILE_COMPLETION_GROUP_ID`로 변경할 수 있습니다.
 
 ### 마케팅 수신 동의 이벤트
