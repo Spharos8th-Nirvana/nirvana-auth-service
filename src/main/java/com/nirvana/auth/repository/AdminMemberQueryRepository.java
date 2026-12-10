@@ -7,6 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -52,6 +53,12 @@ public class AdminMemberQueryRepository {
                 .param("size", request.size()).param("offset", offset)
                 .query(AdminMemberQueryRepository::mapRow).list();
         return new Result(rows, total);
+    }
+
+    public Optional<Row> findByUuid(UUID userUuid) {
+        return jdbc.sql(SELECT + " from userAccounts account where account.uuid = :uuid")
+                .param("uuid", userUuid.toString())
+                .query(AdminMemberQueryRepository::mapRow).optional();
     }
 
     private static Row mapRow(ResultSet rs, int rowNum) throws SQLException {

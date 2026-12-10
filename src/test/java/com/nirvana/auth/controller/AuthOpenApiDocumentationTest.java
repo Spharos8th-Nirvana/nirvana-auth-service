@@ -54,7 +54,7 @@ class AuthOpenApiDocumentationTest extends ApiDocumentationTestSupport {
                 || path.startsWith("/api/v1/auth/operators/staff/")) {
             assertThat(description).as(endpoint).contains("OPERATOR");
             assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
-        } else if (path.equals("/api/v1/admin/members")) {
+        } else if (path.equals("/api/v1/admin/members") || path.equals("/api/v1/admin/members/{userUuid}")) {
             assertThat(description).as(endpoint).contains("ADMIN");
             assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
         } else {

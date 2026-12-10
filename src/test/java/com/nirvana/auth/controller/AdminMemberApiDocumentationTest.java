@@ -16,6 +16,7 @@ import com.nirvana.auth.support.TestInternalTokens;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,6 +58,50 @@ class AdminMemberApiDocumentationTest extends ApiDocumentationTestSupport {
     @Test
     void rejectsInvalidPageSize() throws Exception {
         expectError(mvc.perform(authenticated("ADMIN").param("size", "101")), 400, "VALIDATION_FAILED");
+        verifyNoInteractions(adminMembers, memberProfileNames);
+    }
+
+    @Test
+    void returnsMemberDetailsWithWithdrawalRequest() throws Exception {
+        var joinedAt = LocalDateTime.of(2026, 12, 1, 10, 0);
+        var requestedAt = LocalDateTime.of(2026, 12, 9, 10, 0);
+        var row = new Row(MEMBER, "member@example.invalid", UserAccount.SignupType.GENERAL, null,
+                UserAccount.Status.WITHDRAWN_PENDING, joinedAt, requestedAt);
+        when(adminMembers.findByUuid(MEMBER)).thenReturn(Optional.of(row));
+        when(memberProfileNames.findNames(List.of(MEMBER))).thenReturn(Map.of(MEMBER, "테스트 회원"));
+
+        mvc.perform(authenticated("ADMIN", PATH + "/" + MEMBER)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userUuid").value(MEMBER.toString()))
+                .andExpect(jsonPath("$.data.email").value("member@example.invalid"))
+                .andExpect(jsonPath("$.data.name").value("테스트 회원"))
+                .andExpect(jsonPath("$.data.status").value("WITHDRAWN_PENDING"))
+                .andExpect(jsonPath("$.data.withdrawalRequestedAt").value("2026-12-09T10:00:00"))
+                .andDo(document("admin/members/detail/succeeded"));
+    }
+
+    @Test
+    void returnsNotFoundForUnknownMember() throws Exception {
+        when(adminMembers.findByUuid(MEMBER)).thenReturn(Optional.empty());
+        expectError(mvc.perform(authenticated("ADMIN", PATH + "/" + MEMBER)), 404, "NOT_FOUND");
+        verifyNoInteractions(memberProfileNames);
+    }
+
+    @Test
+    void preservesAnonymityOfWithdrawnMember() throws Exception {
+        var row = new Row(MEMBER, null, UserAccount.SignupType.GENERAL, null, UserAccount.Status.WITHDRAWN,
+                LocalDateTime.of(2026, 12, 1, 10, 0), null);
+        when(adminMembers.findByUuid(MEMBER)).thenReturn(Optional.of(row));
+
+        mvc.perform(authenticated("ADMIN", PATH + "/" + MEMBER)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("WITHDRAWN"))
+                .andExpect(jsonPath("$.data.email").doesNotExist())
+                .andExpect(jsonPath("$.data.name").doesNotExist());
+        verifyNoInteractions(memberProfileNames);
+    }
+
+    @Test
+    void forbidsNonAdminDetailRequests() throws Exception {
+        expectError(mvc.perform(authenticated("USER", PATH + "/" + MEMBER)), 403, "FORBIDDEN");
         verifyNoInteractions(adminMembers, memberProfileNames);
     }
 
