@@ -38,9 +38,6 @@ public class OwnerSignupService {
 
     /** 운영자 인증 토큰은 계정 저장과 심사 접수가 모두 성공했을 때만 사용 처리한다(AUTH-13). */
     public Result signup(Command command) {
-        if (!reviews.isConfigured()) {
-            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
-        }
         String email = command.email().toLowerCase(Locale.ROOT);
         return emailVerification.withVerifiedEmail(email, command.verificationToken(), () -> submit(email, command));
     }

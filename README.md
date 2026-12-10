@@ -133,10 +133,11 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 `POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(최대 20자), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
 
-Temple 계약 제안은 다음과 같습니다.
+Temple 연동은 다음과 같습니다.
 
-- `auth.owner-review.url`은 Temple의 내부 심사 접수 URL입니다. `auth.owner-review.service-token`은 내부 호출용 토큰입니다. 두 설정이 있어야 Auth가 가입을 처리합니다.
-- Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID이며, 제안된 인증 헤더는 `X-Temple-Service-Token`입니다.
+- Auth는 Temple `POST /internal/v1/operator-reviews`를 호출합니다. 서비스 간 호출이라 인증 헤더를 붙이지 않습니다(결정 34).
+- Temple 주소는 `auth.owner-review.base-url`(env `AUTH_OWNER_REVIEW_BASE_URL`)로 지정할 수 있습니다. 비어 있으면 다른 내부 호출과 같이 Eureka에서 `program-temple-service` 인스턴스를 찾습니다. 인스턴스를 찾지 못하면 `503`을 반환합니다.
+- Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID입니다.
 - Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
 - 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
 - Temple 결과는 다른 Kafka Listener와 같이 별도 설정 없이 항상 구독합니다. 구독 토픽 기본값은 `nirvana.temple.business-review-decided`이며 `OWNER_REVIEW_RESULT_TOPIC`으로 변경할 수 있습니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, payload.operatorUuid와 선택 필드 payload.rejectReason을 사용합니다.

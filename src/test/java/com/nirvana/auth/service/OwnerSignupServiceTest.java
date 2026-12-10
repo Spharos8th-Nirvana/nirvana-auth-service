@@ -47,7 +47,6 @@ class OwnerSignupServiceTest {
     @Test
     void storesPendingAccountWithNameAndTermsAndReturnsTempleReviewId() {
         UUID reviewUuid = UUID.randomUUID();
-        when(reviews.isConfigured()).thenReturn(true);
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwords.encode(PASSWORD)).thenReturn("test-hash");
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> call.getArgument(0));
@@ -66,7 +65,6 @@ class OwnerSignupServiceTest {
 
     @Test
     void rejectsInvalidTokenBeforeTouchingAccounts() {
-        when(reviews.isConfigured()).thenReturn(true);
         when(verification.withVerifiedEmail(eq(EMAIL), eq(TOKEN), any()))
                 .thenThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN));
 
@@ -80,7 +78,6 @@ class OwnerSignupServiceTest {
     @Test
     void retriesWithSameOperatorAfterReviewUnavailable() {
         var pending = pendingAccount();
-        when(reviews.isConfigured()).thenReturn(true);
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(pending));
         when(passwords.matches(PASSWORD, "test-hash")).thenReturn(true);
         when(reviews.submit(any())).thenThrow(new BusinessException(ErrorCode.SERVICE_UNAVAILABLE))
@@ -92,14 +89,7 @@ class OwnerSignupServiceTest {
     }
 
     @Test
-    void leavesDatabaseUntouchedWhenReviewIntegrationIsUnconfigured() {
-        assertThatThrownBy(() -> service.signup(command)).isInstanceOf(BusinessException.class);
-        verifyNoInteractions(accounts, passwords, verification);
-    }
-
-    @Test
     void rejectsRetryWhenPasswordDoesNotMatch() {
-        when(reviews.isConfigured()).thenReturn(true);
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(pendingAccount()));
 
         assertThatThrownBy(() -> service.signup(command)).isInstanceOf(BusinessException.class);
