@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nirvana.auth.repository.AdminRepository;
 import com.nirvana.auth.repository.SocialAccountRepository;
 import com.nirvana.auth.service.AdminLoginService;
 import com.nirvana.auth.service.EmailChangeService;
@@ -69,6 +70,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected SocialAccountRepository socialAccounts;
+
+    @MockitoBean
+    protected AdminRepository admins;
 
     @MockitoBean
     protected MarketingConsentService marketingConsents;

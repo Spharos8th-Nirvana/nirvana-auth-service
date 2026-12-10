@@ -51,6 +51,10 @@ public class Admin {
     @Column(nullable = false)
     private Status status;
 
+    @Getter
+    @Column(nullable = false, insertable = false, updatable = false)
+    private LocalDateTime createdAt;
+
     /** 삭제 시각. 값이 있으면 없는 계정으로 본다. */
     private LocalDateTime deletedAt;
 
