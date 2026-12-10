@@ -107,7 +107,6 @@ class OwnerSignupReviewFlowTest {
         UUID reviewUuid = UUID.randomUUID();
         UUID certificateUuid = UUID.randomUUID();
         LocalDate openingDate = LocalDate.of(2020, 1, 1);
-        when(temple.isConfigured()).thenReturn(true);
         when(temple.submit(any())).thenReturn(reviewUuid);
 
         var result = signup.signup(new OwnerSignupService.Command(EMAIL, PASSWORD, "김담당", TOKEN, "UNIQUE_NUMBER",

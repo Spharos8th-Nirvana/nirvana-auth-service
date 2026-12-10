@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 public interface OwnerReviewGateway {
-    boolean isConfigured();
-
     UUID submit(Submission submission);
 
     record Submission(String operatorUuid, String registrationType, String registrationNumber,

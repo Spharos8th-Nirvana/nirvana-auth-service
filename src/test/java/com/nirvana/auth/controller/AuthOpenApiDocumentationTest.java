@@ -47,12 +47,18 @@ class AuthOpenApiDocumentationTest extends ApiDocumentationTestSupport {
         assertThat(operation.path("summary").asString()).as(endpoint).isNotBlank();
         String description = operation.path("description").asString();
         assertThat(description).as(endpoint).contains("접근 권한");
-        if (path.startsWith("/api/v1/auth/me")) {
+        if (path.equals("/api/v1/admin/admin-accounts")) {
+            assertThat(description).as(endpoint).contains("ADMIN");
+            assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
+        } else if (path.startsWith("/api/v1/auth/me")) {
             assertThat(description).as(endpoint).contains("USER");
             assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
         } else if (path.startsWith("/api/v1/auth/operators/me")
                 || path.startsWith("/api/v1/auth/operators/staff/")) {
             assertThat(description).as(endpoint).contains("OPERATOR");
+            assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
+        } else if (path.equals("/api/v1/admin/members") || path.startsWith("/api/v1/admin/members/")) {
+            assertThat(description).as(endpoint).contains("ADMIN");
             assertThat(operation.path("security").get(0).has("accessToken")).as(endpoint).isTrue();
         } else {
             assertThat(description).as(endpoint).contains(path.startsWith("/internal/") ? "Member 내부 호출" : "공개");

@@ -42,11 +42,8 @@ public class SocialOAuthClient {
                 .queryParam("client_id", "{clientId}")
                 .queryParam("redirect_uri", "{redirectUri}")
                 .queryParam("state", "{state}");
-        // 제공자 세션이 남아 있어도 로그인(구글은 계정 선택) 화면을 매번 띄운다.
-        switch (provider) {
-            case KAKAO -> uri.queryParam("prompt", "login");
-            case NAVER -> uri.queryParam("auth_type", "reauthenticate");
-            case GOOGLE -> uri.queryParam("scope", "{scope}").queryParam("prompt", "select_account");
+        if (provider == SocialProvider.GOOGLE) {
+            uri.queryParam("scope", "{scope}");
         }
         return uri.encode().buildAndExpand(Map.of("clientId", settings.clientId(),
                 "redirectUri", settings.redirectUri(), "state", state, "scope", "openid email")).toUri();
