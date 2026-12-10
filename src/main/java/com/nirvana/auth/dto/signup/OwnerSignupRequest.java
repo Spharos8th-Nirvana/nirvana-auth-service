@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -23,7 +24,8 @@ public record OwnerSignupRequest(
         @AssertTrue(message = "필수 약관에 동의해야 가입할 수 있습니다.")
         Boolean requiredTermsAgreed,
         @NotNull RegistrationType registrationType,
-        @NotBlank @Size(max = 20) String registrationNumber,
+        @NotBlank @Pattern(regexp = "\\d{10}", message = "등록번호는 하이픈 없이 숫자 10자리로 입력해주세요.")
+        String registrationNumber,
         @NotBlank @Size(max = 150) String businessName,
         @NotBlank @Size(max = 100) String representativeName,
         @NotNull @PastOrPresent LocalDate openingDate,

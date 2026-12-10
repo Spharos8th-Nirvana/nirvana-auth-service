@@ -131,7 +131,7 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 
 ### OWNER 수동 심사 접수
 
-`POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(최대 20자), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
+`POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(하이픈 없는 숫자 10자리), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
 
 Temple 연동은 다음과 같습니다.
 

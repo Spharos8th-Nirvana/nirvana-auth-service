@@ -13,6 +13,8 @@ import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.OwnerSignupService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
     private static final String PATH = "/api/v1/auth/operators/signup";
@@ -63,6 +65,17 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.details[0].field").value("name"))
                 .andExpect(jsonPath("$.error.details[0].reason").value("이름에는 숫자와 이모지를 쓸 수 없습니다."));
+        verifyNoInteractions(ownerSignup);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"123-45-67890", "123456789", "12345678901", "12345abcde"})
+    void rejectsRegistrationNumberNotTenDigits(String registrationNumber) throws Exception {
+        submit(PATH, BODY.replace("\"registrationNumber\":\"1234567890\"",
+                        "\"registrationNumber\":\"" + registrationNumber + "\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details[0].field").value("registrationNumber"))
+                .andExpect(jsonPath("$.error.details[0].reason").value("등록번호는 하이픈 없이 숫자 10자리로 입력해주세요."));
         verifyNoInteractions(ownerSignup);
     }
 
