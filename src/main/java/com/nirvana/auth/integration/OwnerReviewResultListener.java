@@ -5,7 +5,6 @@ import com.nirvana.auth.service.OwnerReviewResultService.Decision;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -14,7 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "auth.owner-review.events-enabled", havingValue = "true")
 class OwnerReviewResultListener {
     private final ObjectMapper json;
     private final OwnerReviewResultService results;
