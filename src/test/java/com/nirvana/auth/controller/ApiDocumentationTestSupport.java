@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nirvana.auth.repository.AdminMemberQueryRepository;
-import com.nirvana.auth.repository.MemberRestrictionHistoryRepository;
 import com.nirvana.auth.repository.SocialAccountRepository;
 import com.nirvana.auth.service.AdminLoginService;
 import com.nirvana.auth.service.AdminMemberRestrictionService;
@@ -82,9 +81,6 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoBean
     protected AdminMemberRestrictionService memberRestrictions;
-
-    @MockitoBean
-    protected MemberRestrictionHistoryRepository restrictionHistory;
 
     @MockitoBean
     protected MarketingConsentService marketingConsents;

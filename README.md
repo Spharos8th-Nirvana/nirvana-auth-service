@@ -17,9 +17,6 @@ DB 프로젝트의 `DB/nirvana-app` 폴더에서 `docker compose -f docker-compo
 
 ## 로컬 실행
 
-관리자 회원 이용 제한 API를 사용하기 전에 `nirvana_auth` 스키마에
-[`docs/sql/user-restriction-history.sql`](docs/sql/user-restriction-history.sql)을 적용합니다.
-
 - 사전 요구사항은 JDK 21입니다.
 - macOS와 Linux에서는 `./gradlew bootRun`, Windows PowerShell에서는 `.\gradlew.bat bootRun`으로 실행합니다.
 - 기본 `local` 프로필은 Swagger UI를 활성화합니다. 다른 프로필에서는 API 문서와 Swagger UI가 기본으로 비활성화됩니다.

@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nirvana.auth.domain.UserAccount.Status;
-import com.nirvana.auth.dto.admin.AdminMemberRestrictionRequest;
 import com.nirvana.auth.dto.admin.AdminMemberRestrictionRequest.Action;
 import com.nirvana.auth.support.TestInternalTokens;
 import java.util.UUID;
@@ -23,21 +22,20 @@ class AdminMemberRestrictionApiDocumentationTest extends ApiDocumentationTestSup
     private static final String PATH = "/api/v1/admin/members/" + MEMBER + "/restriction";
 
     @Test
-    void usesAuthenticatedAdminForRestriction() throws Exception {
-        var request = new AdminMemberRestrictionRequest(Action.SUSPEND, "스팸", "반복 게시");
-        when(memberRestrictions.changeRestriction(MEMBER, ADMIN, request)).thenReturn(Status.SUSPENDED);
+    void adminCanSuspendMember() throws Exception {
+        when(memberRestrictions.changeRestriction(MEMBER, Action.SUSPEND)).thenReturn(Status.SUSPENDED);
 
         mvc.perform(change("ADMIN", """
-                {"action":"SUSPEND","reason":"스팸","memo":"반복 게시"}
+                {"action":"SUSPEND"}
                 """)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUSPENDED"))
                 .andDo(document("admin/members/restriction/succeeded"));
     }
 
     @Test
-    void requiresReasonForSuspension() throws Exception {
+    void requiresAction() throws Exception {
         expectError(mvc.perform(change("ADMIN", """
-                {"action":"SUSPEND","reason":"   "}
+                {}
                 """)), 400, "VALIDATION_FAILED");
         verifyNoInteractions(memberRestrictions);
     }

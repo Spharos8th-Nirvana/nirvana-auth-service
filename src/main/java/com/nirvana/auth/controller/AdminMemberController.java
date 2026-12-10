@@ -8,11 +8,8 @@ import com.nirvana.auth.dto.admin.AdminMemberRestrictionRequest;
 import com.nirvana.auth.service.AdminMemberQueryService;
 import com.nirvana.auth.service.AdminMemberRestrictionService;
 import com.nirvana.internalauth.AccountType;
-import com.nirvana.internalauth.CurrentAccount;
-import com.nirvana.internalauth.LoginAccount;
 import com.nirvana.internalauth.RequireAccountType;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -48,10 +45,9 @@ public class AdminMemberController {
             description = "정상 회원을 제한하거나 이용 제한 회원을 정상으로 전환합니다. 이용 제한 시 기존 세션을 폐기합니다.")
     @PatchMapping("/api/v1/admin/members/{userUuid}/restriction")
     public ApiResponse<RestrictionResponse> changeRestriction(@PathVariable UUID userUuid,
-            @Parameter(hidden = true) @LoginAccount CurrentAccount admin,
             @Valid @RequestBody AdminMemberRestrictionRequest request) {
         return ApiResponse.ok(new RestrictionResponse(userUuid,
-                restrictions.changeRestriction(userUuid, admin.accountId(), request)));
+                restrictions.changeRestriction(userUuid, request.action())));
     }
 
     public record RestrictionResponse(UUID userUuid, Status status) {
