@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.nirvana.auth.repository.AdminMemberQueryRepository;
 import com.nirvana.auth.repository.SocialAccountRepository;
+import com.nirvana.auth.repository.AdminRepository;
 import com.nirvana.auth.service.AdminLoginService;
 import com.nirvana.auth.service.AdminMemberRestrictionService;
 import com.nirvana.auth.service.EmailChangeService;
@@ -132,6 +133,9 @@ abstract class ApiDocumentationTestSupport {
 
     @MockitoSpyBean
     protected SignupService signup;
+
+    @MockitoBean
+    protected AdminRepository admins;
 
     protected MockMvc mvc;
 
