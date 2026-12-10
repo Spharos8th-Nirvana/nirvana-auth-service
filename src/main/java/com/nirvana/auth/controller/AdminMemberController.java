@@ -28,14 +28,14 @@ public class AdminMemberController {
     private final AdminMemberQueryService members;
     private final AdminMemberRestrictionService restrictions;
 
-    @Operation(summary = "일반 회원 목록 조회",
-            description = "이메일 부분 검색과 가입 방식·계정 상태 필터를 지원합니다. 페이지는 0부터 시작합니다.")
+    @Operation(summary = "회원 목록 조회",
+            description = "일반 회원(USER)과 사찰 운영자(OPERATOR)를 조회합니다. 회원 유형, 가입 방식, 계정 상태를 필터링할 수 있습니다.")
     @GetMapping("/api/v1/admin/members")
     public ApiResponse<AdminMemberListResponse> listMembers(@Valid @ModelAttribute AdminMemberListRequest request) {
         return ApiResponse.ok(members.listMembers(request));
     }
 
-    @Operation(summary = "일반 회원 상세 조회", description = "회원 UUID로 일반 회원의 계정 및 이름을 조회합니다.")
+    @Operation(summary = "회원 상세 조회", description = "회원 UUID로 일반 회원 또는 사찰 운영자의 계정과 이름을 조회합니다.")
     @GetMapping("/api/v1/admin/members/{userUuid}")
     public ApiResponse<AdminMemberListResponse.Item> getMember(@PathVariable UUID userUuid) {
         return ApiResponse.ok(members.getMember(userUuid));
