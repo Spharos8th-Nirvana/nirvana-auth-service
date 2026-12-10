@@ -15,28 +15,24 @@ class SocialOAuthClientTest {
     private final SocialOAuthClient client = new SocialOAuthClient(environment);
 
     @Test
-    void kakaoAuthorizationAlwaysAsksForLogin() {
+    void buildsKakaoAuthorizationWithoutForcingLogin() {
         var params = authorizationParams(SocialProvider.KAKAO);
 
-        assertThat(params.getFirst("prompt")).isEqualTo("login");
         assertCommonParams(params, SocialProvider.KAKAO);
         assertThat(params).doesNotContainKey("scope");
     }
 
     @Test
-    void naverAuthorizationAlwaysAsksForReauthentication() {
+    void buildsNaverAuthorizationWithoutForcingReauthentication() {
         var params = authorizationParams(SocialProvider.NAVER);
 
-        assertThat(params.getFirst("auth_type")).isEqualTo("reauthenticate");
         assertCommonParams(params, SocialProvider.NAVER);
-        assertThat(params).doesNotContainKey("prompt");
     }
 
     @Test
-    void googleAuthorizationAlwaysShowsAccountChooser() {
+    void buildsGoogleAuthorizationWithoutForcingAccountSelection() {
         var params = authorizationParams(SocialProvider.GOOGLE);
 
-        assertThat(params.getFirst("prompt")).isEqualTo("select_account");
         assertThat(params.getFirst("scope")).isEqualTo("openid%20email");
         assertCommonParams(params, SocialProvider.GOOGLE);
     }
@@ -51,6 +47,7 @@ class SocialOAuthClientTest {
     }
 
     private static void assertCommonParams(MultiValueMap<String, String> params, SocialProvider provider) {
+        assertThat(params).doesNotContainKeys("prompt", "auth_type");
         assertThat(params.getFirst("response_type")).isEqualTo("code");
         assertThat(params.getFirst("client_id")).isEqualTo("client-" + provider);
         assertThat(params.getFirst("redirect_uri")).isEqualTo("https%3A%2F%2Ffront.test%2Fcallback");
