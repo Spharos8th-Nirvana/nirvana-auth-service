@@ -3,6 +3,8 @@ package com.nirvana.auth.repository;
 import com.nirvana.auth.domain.SocialProvider;
 import com.nirvana.auth.domain.UserAccount;
 import com.nirvana.auth.dto.admin.AdminMemberListRequest;
+import com.nirvana.auth.dto.admin.AdminMemberStatus;
+import com.nirvana.auth.dto.admin.AdminMemberType;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -26,18 +28,26 @@ public class AdminMemberQueryRepository {
                 order by social.createdAt, social.id limit 1
             ) end
             """;
-    private static final String FILTER = """
+    private static final String USERS = """
+            select 'USER' as memberType, account.id, account.uuid, account.emailActive as email,
+                   null as name, account.signupType, account.status, account.createdAt as joinedAt,
+                   account.withdrawalRequestedAt, %s as socialProvider
             from userAccounts account
-            where (:email = '' or locate(:email, account.emailActive) > 0)
-              and (:signupType = '' or account.signupType = :signupType)
-              and (:status = '' or account.status = :status)
-              and (:socialProvider = '' or (%s) = :socialProvider)
             """.formatted(SOCIAL_PROVIDER);
-    private static final String SELECT = """
-            select account.uuid, account.emailActive as email, account.signupType, account.status,
-                   account.createdAt as joinedAt, account.withdrawalRequestedAt,
-                   %s as socialProvider
-            """.formatted(SOCIAL_PROVIDER);
+    private static final String OPERATORS = """
+            select 'OPERATOR' as memberType, account.id, account.uuid, account.email,
+                   account.name, 'GENERAL' as signupType, account.status, account.createdAt as joinedAt,
+                   null as withdrawalRequestedAt, null as socialProvider
+            from operatorAccounts account
+            """;
+    private static final String ALL_MEMBERS = " from (" + USERS + " union all " + OPERATORS + ") listed";
+    private static final String FILTER = ALL_MEMBERS + """
+             where (:email = '' or locate(:email, listed.email) > 0)
+               and (:signupType = '' or listed.signupType = :signupType)
+               and (:status = '' or listed.status = :status)
+               and (:socialProvider = '' or listed.socialProvider = :socialProvider)
+               and (:memberType = '' or listed.memberType = :memberType)
+            """;
 
     private final JdbcClient jdbc;
 
@@ -48,25 +58,28 @@ public class AdminMemberQueryRepository {
         if (offset >= total) {
             return new Result(List.of(), total);
         }
-        var rows = bindFilters(SELECT + FILTER
-                + " order by account.createdAt desc, account.id desc limit :size offset :offset", request)
+        var rows = bindFilters("select listed.* " + FILTER
+                + " order by listed.joinedAt desc, listed.memberType, listed.id desc limit :size offset :offset",
+                request)
                 .param("size", request.size()).param("offset", offset)
                 .query(AdminMemberQueryRepository::mapRow).list();
         return new Result(rows, total);
     }
 
     public Optional<Row> findByUuid(UUID userUuid) {
-        return jdbc.sql(SELECT + " from userAccounts account where account.uuid = :uuid")
+        return jdbc.sql(USERS + " where account.uuid = :uuid union all "
+                        + OPERATORS + " where account.uuid = :uuid")
                 .param("uuid", userUuid.toString())
                 .query(AdminMemberQueryRepository::mapRow).optional();
     }
 
     private static Row mapRow(ResultSet rs, int rowNum) throws SQLException {
         var provider = rs.getString("socialProvider");
-        return new Row(UUID.fromString(rs.getString("uuid")), rs.getString("email"),
+        return new Row(UUID.fromString(rs.getString("uuid")), rs.getString("email"), rs.getString("name"),
+                AdminMemberType.valueOf(rs.getString("memberType")),
                 UserAccount.SignupType.valueOf(rs.getString("signupType")),
                 provider == null ? null : SocialProvider.valueOf(provider),
-                UserAccount.Status.valueOf(rs.getString("status")),
+                AdminMemberStatus.valueOf(rs.getString("status")),
                 rs.getObject("joinedAt", LocalDateTime.class),
                 rs.getObject("withdrawalRequestedAt", LocalDateTime.class));
     }
@@ -75,14 +88,16 @@ public class AdminMemberQueryRepository {
         return jdbc.sql(sql).param("email", request.email())
                 .param("signupType", request.signupType() == null ? "" : request.signupType().name())
                 .param("socialProvider", request.socialProvider() == null ? "" : request.socialProvider().name())
+                .param("memberType", request.memberType() == null ? "" : request.memberType().name())
                 .param("status", request.status() == null ? "" : request.status().name());
     }
 
     public record Result(List<Row> rows, long totalElements) {
     }
 
-    public record Row(UUID userUuid, String email, UserAccount.SignupType signupType,
-                      SocialProvider socialProvider, UserAccount.Status status, LocalDateTime joinedAt,
+    public record Row(UUID userUuid, String email, String name, AdminMemberType memberType,
+                      UserAccount.SignupType signupType, SocialProvider socialProvider, AdminMemberStatus status,
+                      LocalDateTime joinedAt,
                       LocalDateTime withdrawalRequestedAt) {
     }
 }

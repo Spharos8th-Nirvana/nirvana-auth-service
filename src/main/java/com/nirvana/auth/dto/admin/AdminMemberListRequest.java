@@ -9,7 +9,8 @@ import org.springdoc.core.annotations.ParameterObject;
 
 @ParameterObject
 public record AdminMemberListRequest(@Size(max = 255) String email, UserAccount.SignupType signupType,
-                                     SocialProvider socialProvider, UserAccount.Status status, @Min(0) Integer page,
+                                     SocialProvider socialProvider, AdminMemberStatus status,
+                                     AdminMemberType memberType, @Min(0) Integer page,
                                      @Min(1) @Max(100) Integer size) {
     public AdminMemberListRequest {
         page = page == null ? 0 : page;
