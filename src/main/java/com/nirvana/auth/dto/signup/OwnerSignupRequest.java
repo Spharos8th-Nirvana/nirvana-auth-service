@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nirvana.auth.dto.NamePolicy;
 import com.nirvana.auth.dto.PasswordPolicy;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record OwnerSignupRequest(
@@ -29,7 +31,8 @@ public record OwnerSignupRequest(
         @NotBlank @Size(max = 150) String businessName,
         @NotBlank @Size(max = 100) String representativeName,
         @NotNull @PastOrPresent LocalDate openingDate,
-        @NotNull UUID certificateMediaUuid
+        @NotNull @Size(min = 1, max = OwnerSignupDocument.MAX_COUNT)
+        List<@NotNull @Valid OwnerSignupDocument> documents
 ) {
     @JsonIgnore
     @AssertTrue(message = PasswordPolicy.LENGTH_MESSAGE)
@@ -59,6 +62,13 @@ public record OwnerSignupRequest(
     @AssertTrue(message = "비밀번호와 비밀번호 확인이 일치하지 않습니다.")
     public boolean isPasswordConfirmed() {
         return password == null || passwordConfirmation == null || password.equals(passwordConfirmation);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "증빙 파일 UUID는 신청 내에서 중복될 수 없습니다.")
+    public boolean isDocumentListUnique() {
+        return documents == null || documents.stream().filter(java.util.Objects::nonNull)
+                .map(OwnerSignupDocument::mediaUuid).distinct().count() == documents.size();
     }
 
     @Override

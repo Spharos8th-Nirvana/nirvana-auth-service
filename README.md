@@ -127,22 +127,31 @@ Google 계정의 2단계 인증을 활성화하고 [앱 비밀번호](https://su
 - `ACTIVE` 계정만 로그인할 수 있습니다. 비밀번호가 맞은 `INACTIVE`·`SUSPENDED` 계정은 `403 ACCOUNT_SUSPENDED`, 수동 심사 중인 `PENDING_APPROVAL` 계정은 `403 ACCOUNT_PENDING_APPROVAL`입니다.
 - 이메일이 없거나 비밀번호가 틀리면 상태와 관계없이 `401 INVALID_CREDENTIALS`입니다. 실패 횟수와 5분 잠금은 일반 회원 로그인과 같고, 횟수는 따로 셉니다.
 - 운영자 역할·소속 사찰은 토큰에 넣지 않습니다. Member에서 확인합니다.
-- OWNER 가입 접수는 아래 Temple 연동 설정이 필요합니다. 로그인만 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 테스트 행을 넣습니다.
+- OWNER 가입 접수에는 아래 Kafka 설정이 필요합니다. 로그인만 로컬에서 확인하려면 `operatorAccounts`에 bcrypt 해시로 테스트 행을 넣습니다.
 
-### OWNER 수동 심사 접수
+### OWNER 가입과 사업자 심사
 
-`POST /api/v1/auth/operators/signup`은 이메일, 비밀번호와 확인값, 등록 유형(`BUSINESS` 또는 `UNIQUE_NUMBER`), 등록번호(하이픈 없는 숫자 10자리), 상호(최대 150자), 대표자명, 개업일, 증빙 파일 UUID(`certificateMediaUuid`)를 받습니다. 대기 계정 저장과 심사 요청 접수가 완료되면 `202`와 `operatorUuid`, `approvalRequestUuid`, `PENDING_APPROVAL`을 반환합니다.
+`POST /api/v1/auth/operators/signup`에 이메일 인증 토큰, 계정 정보, 필수 약관 동의, 사업자 정보와 증빙 1~5개를 `documents` 배열로 보냅니다. 각 항목은 `mediaUuid`, `storageKey`, `originalFileName`, `mimeType`, `fileSize`를 포함합니다. Auth가 대기 계정, 가입 신청, Outbox를 커밋한 뒤 `202 Accepted`와 `operatorUuid`, `applicationUuid`, `statusToken`, `status=PENDING_DOCUMENT`를 반환합니다.
 
-Temple 연동은 다음과 같습니다.
+`mediaUuid`는 Next.js 서버가 발급한 소문자 UUID입니다. `storageKey`는 `documents/{mediaUuid}.{pdf|jpg|png}` 형식이고 MIME 유형은 각각 `application/pdf`, `image/jpeg`, `image/png`입니다. `fileSize`는 바이트 단위이며 최대 10,485,760입니다. Media는 전달된 메타데이터를 검증합니다. 실제 S3 객체 확인이 필요한 경우 업로드를 처리하는 Next.js 서버에서 수행합니다.
 
-- Auth는 Temple `POST /internal/v1/operator-reviews`를 호출합니다. 서비스 간 호출이라 인증 헤더를 붙이지 않습니다(결정 34).
-- Temple 주소는 `auth.owner-review.base-url`(env `AUTH_OWNER_REVIEW_BASE_URL`)로 지정할 수 있습니다. 비어 있으면 다른 내부 호출과 같이 Eureka에서 `program-temple-service` 인스턴스를 찾습니다. 인스턴스를 찾지 못하면 `503`을 반환합니다.
-- Auth는 비밀번호 없이 운영자 UUID, 등록 정보와 증빙 파일 UUID를 POST로 전달합니다. Temple은 심사를 접수하기 전에 Media에서 증빙 업로드 완료와 신청자 연결을 확인해야 합니다. `Idempotency-Key`는 운영자 UUID입니다.
-- Temple은 `success: true` 및 `data.approvalRequestUuid`를 반환합니다. 같은 운영자 UUID와 같은 내용의 재호출에는 동일한 심사 UUID를 반환해야 합니다. 같은 UUID로 다른 신청 내용을 수신하면 Temple에서 충돌로 처리합니다.
-- 접수에 실패하면 Auth는 `503`을 반환합니다. 이미 저장된 계정은 대기 상태를 유지하며 동일 이메일·비밀번호로 같은 신청을 재시도할 수 있습니다.
-- Temple 결과는 다른 Kafka Listener와 같이 별도 설정 없이 항상 구독합니다. 구독 토픽 기본값은 `nirvana.temple.business-review-decided`이며 `OWNER_REVIEW_RESULT_TOPIC`으로 변경할 수 있습니다. 공통 이벤트 형식의 `schemaVersion=1`, `eventId`, `eventType=BusinessApproved|BusinessRejected`, payload.operatorUuid와 선택 필드 payload.rejectReason을 사용합니다.
-- 반려된 대기 계정의 삭제가 커밋되면 Auth가 가입 이메일로 결과와 제공된 반려 사유를 발송합니다. 메일 오류는 이벤트 ID로 ERROR 로그를 남기며 재발송하지 않습니다.
-- 이미 반영한 이벤트는 무시합니다. 승인·반려는 대기 계정에만 적용되며, 반려된 계정은 삭제됩니다. 반려 알림 전달 방식과 장기 대기 계정 복구 기준은 운영 배포 전에 확정합니다.
+`GET /api/v1/auth/operators/signup/{applicationUuid}`에 `X-Signup-Status-Token` 헤더를 보내면 `status`와 실패 시 `reasonCode`를 조회할 수 있습니다. 토큰은 응답을 받은 클라이언트에 보관합니다. 브라우저에서 호출하려면 Gateway에 조회 경로와 헤더를 허용해야 합니다.
+
+- Media 증빙 등록 성공 시 `PENDING_REVIEW_SUBMISSION`으로 이동합니다. Temple 접수 확인을 받으면 `PENDING_REVIEW`로 이동합니다.
+- 증빙 등록 또는 심사 접수가 실패하면 신청은 각각 `DOCUMENT_FAILED`, `REVIEW_SUBMISSION_FAILED`에 남습니다. 대기 계정을 삭제해 새 이메일 인증과 업로드 세션으로 다시 신청할 수 있습니다.
+- 기존 `BusinessApproved` 수신 시 `APPROVED`로 이동하고 계정을 활성화합니다. `BusinessRejected` 수신 시 `REJECTED`로 이동하고 계정을 삭제한 뒤 기존 반려 메일을 보냅니다.
+
+| Kafka 토픽 | 이벤트 |
+| --- | --- |
+| `nirvana.auth.operator-document-registration-requested` | `OperatorDocumentRegistrationRequested` |
+| `nirvana.media.operator-document-registration-result` | `OperatorDocumentRegistered`, `OperatorDocumentRegistrationFailed` |
+| `nirvana.auth.owner-review-requested` | `OwnerReviewRequested` |
+| `nirvana.temple.owner-review-submission-result` | `OwnerReviewSubmitted`, `OwnerReviewSubmissionFailed` |
+| `nirvana.temple.business-review-decided` | `BusinessApproved`, `BusinessRejected` |
+
+신규 이벤트는 기존 공통 봉투의 `schemaVersion=1`을 사용하고 레코드 키는 `applicationUuid`입니다. 증빙 등록 실패 코드는 `INVALID_DOCUMENT` 또는 `MEDIA_ALREADY_EXISTS`입니다. 심사 접수 실패의 `reasonCode`는 영문 대문자, 숫자, 밑줄을 사용하는 80자 이하 코드입니다. 기존 승인·반려 이벤트는 `operatorUuid` 키를 유지합니다.
+
+배포 전 Auth 데이터베이스에 [ownerApplications DDL](docs/sql/owner-applications.sql)을 적용하고, 네 신규 토픽과 `nirvana.dlt.auth-owner-signup`을 생성합니다. DLT 파티션 수는 두 결과 토픽의 최대 파티션 수 이상이어야 합니다. 가입 API 전환은 Media·Temple 이벤트 처리와 프론트 요청 전환에 맞춰 배포합니다.
 
 ### 직원 계정
 
