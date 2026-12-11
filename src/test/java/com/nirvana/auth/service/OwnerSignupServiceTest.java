@@ -11,9 +11,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.nirvana.auth.domain.OperatorAccount;
+import com.nirvana.auth.dto.signup.OwnerSignupDocument;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.OperatorAccountRepository;
+import com.nirvana.auth.domain.OwnerApplication;
+import com.nirvana.auth.repository.OwnerApplicationRepository;
+import java.util.List;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -30,12 +36,20 @@ class OwnerSignupServiceTest {
     private static final UUID TOKEN = UUID.fromString("5d6acd75-b9bd-4dbc-850a-247fc5c0b549");
     private final OperatorAccountRepository accounts = mock(OperatorAccountRepository.class);
     private final PasswordEncoder passwords = mock(PasswordEncoder.class);
-    private final OwnerReviewGateway reviews = mock(OwnerReviewGateway.class);
+    private final OwnerSignupEvents events = mock(OwnerSignupEvents.class);
+    private final OwnerApplicationRepository applications = mock(OwnerApplicationRepository.class);
+    private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final OperatorSignupEmailVerificationService verification = mock(OperatorSignupEmailVerificationService.class);
-    private final OwnerSignupService service = new OwnerSignupService(accounts, passwords, reviews, verification);
+    private final OwnerSignupService service = new OwnerSignupService(accounts, applications, passwords, events, verification, transactionManager);
     private final OwnerSignupService.Command command = new OwnerSignupService.Command(
             EMAIL, PASSWORD, "김담당", TOKEN, "UNIQUE_NUMBER", "1234567890", "사찰", "대표자",
-            LocalDate.of(2020, 1, 1), UUID.randomUUID());
+            LocalDate.of(2020, 1, 1), List.of(document()));
+
+    private static OwnerSignupDocument document() {
+        String uuid = UUID.randomUUID().toString();
+        return new OwnerSignupDocument(uuid, "documents/" + uuid + ".pdf", "document.pdf",
+                "application/pdf", 123456L);
+    }
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -45,22 +59,23 @@ class OwnerSignupServiceTest {
     }
 
     @Test
-    void storesPendingAccountWithNameAndTermsAndReturnsTempleReviewId() {
-        UUID reviewUuid = UUID.randomUUID();
+    void storesPendingAccountAndQueuesDocumentRegistration() {
+
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwords.encode(PASSWORD)).thenReturn("test-hash");
         when(accounts.saveAndFlush(any(OperatorAccount.class))).thenAnswer(call -> call.getArgument(0));
-        when(reviews.submit(any())).thenReturn(reviewUuid);
+        when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
+        when(applications.save(any(OwnerApplication.class))).thenAnswer(call -> call.getArgument(0));
 
         var result = service.signup(command);
 
-        assertThat(result.status()).isEqualTo(OperatorAccount.Status.PENDING_APPROVAL);
-        assertThat(result.approvalRequestUuid()).isEqualTo(reviewUuid);
+        assertThat(result.status()).isEqualTo(OwnerApplication.Status.PENDING_DOCUMENT);
+        assertThat(result.statusToken()).isNotEqualTo(result.applicationUuid());
         verify(accounts).saveAndFlush(org.mockito.ArgumentMatchers.<OperatorAccount>argThat(account ->
                 "김담당".equals(account.getName()) && account.getRequiredTermsAgreedAt() != null));
-        verify(reviews).submit(new OwnerReviewGateway.Submission(result.operatorUuid(), command.registrationType(),
-                command.registrationNumber(), command.businessName(), command.representativeName(),
-                command.openingDate(), command.certificateMediaUuid()));
+        verify(events).enqueue(result.applicationUuid().toString(), "OperatorDocumentRegistrationRequested",
+                new OwnerSignupEvents.DocumentRequest(result.applicationUuid().toString(), result.operatorUuid(),
+                        command.documents()));
     }
 
     @Test
@@ -72,28 +87,18 @@ class OwnerSignupServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN));
         verifyNoInteractions(accounts, passwords);
-        verify(reviews, never()).submit(any());
+        verifyNoInteractions(events, applications);
     }
 
     @Test
-    void retriesWithSameOperatorAfterReviewUnavailable() {
-        var pending = pendingAccount();
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(pending));
-        when(passwords.matches(PASSWORD, "test-hash")).thenReturn(true);
-        when(reviews.submit(any())).thenThrow(new BusinessException(ErrorCode.SERVICE_UNAVAILABLE))
-                .thenReturn(UUID.randomUUID());
-
-        assertThatThrownBy(() -> service.signup(command)).isInstanceOf(BusinessException.class);
-        assertThat(service.signup(command).operatorUuid()).isEqualTo(pending.getUuid());
-        verify(accounts, never()).saveAndFlush(any());
-    }
-
-    @Test
-    void rejectsRetryWhenPasswordDoesNotMatch() {
+    void rejectsAnExistingPendingApplication() {
+        when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(pendingAccount()));
 
-        assertThatThrownBy(() -> service.signup(command)).isInstanceOf(BusinessException.class);
-        verify(reviews, never()).submit(any());
+        assertThatThrownBy(() -> service.signup(command))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_USED));
+        verifyNoInteractions(events, applications);
     }
 
     @Test
@@ -104,15 +109,6 @@ class OwnerSignupServiceTest {
 
         verify(accounts).findByEmail(EMAIL);
         verify(verification).sendCode("Owner@example.invalid");
-    }
-
-    @Test
-    void sendsCodeForPendingOperatorSoTheyCanReapply() {
-        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(pendingAccount()));
-
-        service.sendEmailCode(EMAIL);
-
-        verify(verification).sendCode(EMAIL);
     }
 
     @Test

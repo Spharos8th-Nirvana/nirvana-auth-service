@@ -7,7 +7,7 @@ import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.docu
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nirvana.auth.domain.OperatorAccount;
+import com.nirvana.auth.domain.OwnerApplication;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.service.OwnerSignupService;
@@ -23,7 +23,9 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
              "verificationToken":"5d6acd75-b9bd-4dbc-850a-247fc5c0b549","name":"김담당","requiredTermsAgreed":true,
              "registrationType":"UNIQUE_NUMBER","registrationNumber":"1234567890","businessName":"사찰",
              "representativeName":"대표자","openingDate":"2020-01-01",
-             "certificateMediaUuid":"e0915919-e154-47ca-ad45-533d6ac7310e"}
+             "documents":[{"mediaUuid":"e0915919-e154-47ca-ad45-533d6ac7310e",
+                "storageKey":"documents/e0915919-e154-47ca-ad45-533d6ac7310e.pdf",
+                "originalFileName":"사업자등록증.pdf","mimeType":"application/pdf","fileSize":123456}]}
             """;
 
     @Test
@@ -31,21 +33,27 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
         UUID reviewUuid = UUID.randomUUID();
         String operatorUuid = UUID.randomUUID().toString();
         when(ownerSignup.signup(any())).thenReturn(new OwnerSignupService.Result(
-                operatorUuid, reviewUuid, OperatorAccount.Status.PENDING_APPROVAL));
+                operatorUuid, reviewUuid, UUID.randomUUID(), OwnerApplication.Status.PENDING_DOCUMENT));
 
         submit(PATH, BODY).andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.data.operatorUuid").value(operatorUuid))
-                .andExpect(jsonPath("$.data.approvalRequestUuid").value(reviewUuid.toString()))
-                .andExpect(jsonPath("$.data.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.data.applicationUuid").value(reviewUuid.toString()))
+                .andExpect(jsonPath("$.data.status").value("PENDING_DOCUMENT"))
                 .andDo(document("auth/owner-signup/accepted"));
     }
 
     @Test
     void requiresEvidence() throws Exception {
-        submit(PATH, BODY.replace("\"certificateMediaUuid\":\"e0915919-e154-47ca-ad45-533d6ac7310e\"",
-                        "\"certificateMediaUuid\":null"))
+        submit(PATH, BODY.replaceFirst("(?s)\"documents\":\\[.*?\\]", "\"documents\":[]"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.details[0].field").value("certificateMediaUuid"));
+                .andExpect(jsonPath("$.error.details[0].field").value("documents"));
+        verifyNoInteractions(ownerSignup);
+    }
+
+    @Test
+    void rejectsStorageKeyWithAnExtensionThatDoesNotMatchMimeType() throws Exception {
+        submit(PATH, BODY.replace("6ac7310e.pdf", "6ac7310e.png"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(ownerSignup);
     }
 

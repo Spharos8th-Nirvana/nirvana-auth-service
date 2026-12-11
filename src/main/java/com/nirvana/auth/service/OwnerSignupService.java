@@ -1,84 +1,91 @@
 package com.nirvana.auth.service;
 
 import com.nirvana.auth.domain.OperatorAccount;
+import com.nirvana.auth.domain.OwnerApplication;
+import com.nirvana.auth.domain.OwnerApplication.Status;
+import com.nirvana.auth.dto.signup.OwnerSignupDocument;
 import com.nirvana.auth.exception.BusinessException;
 import com.nirvana.auth.exception.ErrorCode;
 import com.nirvana.auth.repository.OperatorAccountRepository;
+import com.nirvana.auth.repository.OwnerApplicationRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** 사찰 OWNER 가입 (AUTH-59~62). 이메일 인증 → 심사 대기 계정 저장 → Temple 심사 접수. */
 @Service
-@RequiredArgsConstructor
 public class OwnerSignupService {
     private final OperatorAccountRepository accounts;
+    private final OwnerApplicationRepository applications;
     private final PasswordEncoder passwords;
-    private final OwnerReviewGateway reviews;
+    private final OwnerSignupEvents events;
     private final OperatorSignupEmailVerificationService emailVerification;
+    private final TransactionTemplate transaction;
 
-    /**
-     * 운영자 계정 기준으로 이메일 중복을 확인하고 인증번호를 보낸다(AUTH-04·09).
-     * 심사 대기 계정은 Temple 접수 실패 뒤 다시 신청할 수 있어야 하므로 막지 않는다.
-     */
+    public OwnerSignupService(OperatorAccountRepository accounts, OwnerApplicationRepository applications,
+                              PasswordEncoder passwords, OwnerSignupEvents events,
+                              OperatorSignupEmailVerificationService emailVerification,
+                              PlatformTransactionManager transactionManager) {
+        this.accounts = accounts;
+        this.applications = applications;
+        this.passwords = passwords;
+        this.events = events;
+        this.emailVerification = emailVerification;
+        this.transaction = new TransactionTemplate(transactionManager);
+    }
+
     public void sendEmailCode(String email) {
-        accounts.findByEmail(email.toLowerCase(Locale.ROOT))
-                .filter(account -> account.getStatus() != OperatorAccount.Status.PENDING_APPROVAL)
-                .ifPresent(account -> {
-                    throw new BusinessException(ErrorCode.EMAIL_ALREADY_USED);
-                });
+        requireAvailableEmail(email.toLowerCase(Locale.ROOT));
         emailVerification.sendCode(email);
     }
 
-    /** 운영자 인증 토큰은 계정 저장과 심사 접수가 모두 성공했을 때만 사용 처리한다(AUTH-13). */
     public Result signup(Command command) {
         String email = command.email().toLowerCase(Locale.ROOT);
-        return emailVerification.withVerifiedEmail(email, command.verificationToken(), () -> submit(email, command));
+        return emailVerification.withVerifiedEmail(email, command.verificationToken(), () -> {
+            try {
+                return transaction.execute(status -> submit(email, command));
+            } catch (DataIntegrityViolationException exception) {
+                requireAvailableEmail(email);
+                throw exception;
+            }
+        });
     }
 
     private Result submit(String email, Command command) {
-        OperatorAccount account = accounts.findByEmail(email)
-                .map(existing -> requireRetryable(existing, command.password()))
-                .orElseGet(() -> createPending(email, command));
-        UUID requestUuid = reviews.submit(new OwnerReviewGateway.Submission(account.getUuid(),
-                command.registrationType(), command.registrationNumber(), command.businessName(),
-                command.representativeName(), command.openingDate(), command.certificateMediaUuid()));
-        return new Result(account.getUuid(), requestUuid, account.getStatus());
+        requireAvailableEmail(email);
+        var account = accounts.saveAndFlush(OperatorAccount.pendingApproval(email, passwords.encode(command.password()),
+                command.name(), LocalDateTime.now(ZoneOffset.UTC)));
+        var application = applications.save(new OwnerApplication(account.getUuid(), command.registrationType(),
+                command.registrationNumber(), command.businessName(), command.representativeName(), command.openingDate()));
+        String applicationUuid = application.getApplicationUuid();
+        events.enqueue(applicationUuid, "OperatorDocumentRegistrationRequested", new OwnerSignupEvents.DocumentRequest(
+                applicationUuid, account.getUuid(), command.documents()));
+        return new Result(account.getUuid(), UUID.fromString(applicationUuid),
+                UUID.fromString(application.getStatusToken()), application.getStatus());
     }
 
-    private OperatorAccount createPending(String email, Command command) {
-        try {
-            return accounts.saveAndFlush(OperatorAccount.pendingApproval(email, passwords.encode(command.password()),
-                    command.name(), LocalDateTime.now(ZoneOffset.UTC)));
-        } catch (DataIntegrityViolationException exception) {
-            return accounts.findByEmail(email).map(account -> requireRetryable(account, command.password()))
-                    .orElseThrow(() -> exception);
-        }
-    }
-
-    private OperatorAccount requireRetryable(OperatorAccount account, String password) {
-        if (account.getStatus() != OperatorAccount.Status.PENDING_APPROVAL
-                || !passwords.matches(password, account.passwordHash().orElseThrow())) {
+    private void requireAvailableEmail(String email) {
+        if (accounts.findByEmail(email).isPresent()) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_USED);
         }
-        return account;
     }
 
     public record Command(String email, String password, String name, UUID verificationToken,
                           String registrationType, String registrationNumber, String businessName,
-                          String representativeName, LocalDate openingDate, UUID certificateMediaUuid) {
+                          String representativeName, LocalDate openingDate, List<OwnerSignupDocument> documents) {
         @Override
         public String toString() {
             return "OwnerSignupCommand";
         }
     }
 
-    public record Result(String operatorUuid, UUID approvalRequestUuid, OperatorAccount.Status status) {
+    public record Result(String operatorUuid, UUID applicationUuid, UUID statusToken, Status status) {
     }
 }
