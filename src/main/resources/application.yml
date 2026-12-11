@@ -9,6 +9,13 @@ server:
 
 # ── auth 전용 설정 ─────────────────────────────────────────────
 auth:
+  owner-signup:
+    document-request-topic: ${OWNER_SIGNUP_DOCUMENT_REQUEST_TOPIC:nirvana.auth.operator-document-registration-requested}
+    document-result-topic: ${OWNER_SIGNUP_DOCUMENT_RESULT_TOPIC:nirvana.media.operator-document-registration-result}
+    review-request-topic: ${OWNER_SIGNUP_REVIEW_REQUEST_TOPIC:nirvana.auth.owner-review-requested}
+    review-result-topic: ${OWNER_SIGNUP_REVIEW_RESULT_TOPIC:nirvana.temple.owner-review-submission-result}
+    result-group-id: ${OWNER_SIGNUP_RESULT_GROUP_ID:auth-owner-signup}
+
   owner-review:
     result-topic: ${OWNER_REVIEW_RESULT_TOPIC:nirvana.temple.business-review-decided}
     result-group-id: ${OWNER_REVIEW_RESULT_GROUP_ID:auth-owner-review}

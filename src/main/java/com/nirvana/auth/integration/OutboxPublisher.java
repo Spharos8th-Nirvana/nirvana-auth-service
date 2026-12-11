@@ -36,11 +36,15 @@ class OutboxPublisher {
     OutboxPublisher(OutboxEventRepository outbox, KafkaTemplate<String, String> kafka,
                     PlatformTransactionManager manager,
                     @Value("${auth.outbox.profile-topic}") String profileTopic,
-                    @Value("${auth.outbox.marketing-consent-topic}") String marketingConsentTopic) {
+                    @Value("${auth.outbox.marketing-consent-topic}") String marketingConsentTopic,
+                    @Value("${auth.owner-signup.document-request-topic}") String documentRequestTopic,
+                    @Value("${auth.owner-signup.review-request-topic}") String reviewRequestTopic) {
         this.outbox = outbox;
         this.kafka = kafka;
         this.topics = Map.of(ProfileCreationRequested.TYPE, profileTopic,
-                MarketingConsentChanged.TYPE, marketingConsentTopic);
+                MarketingConsentChanged.TYPE, marketingConsentTopic,
+                "OperatorDocumentRegistrationRequested", documentRequestTopic,
+                "OwnerReviewRequested", reviewRequestTopic);
         this.transaction = new TransactionTemplate(manager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }

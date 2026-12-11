@@ -2,6 +2,8 @@ package com.nirvana.auth.service;
 
 import com.nirvana.auth.domain.OperatorAccount.Status;
 import com.nirvana.auth.repository.OperatorAccountRepository;
+import com.nirvana.auth.repository.OwnerApplicationRepository;
+import com.nirvana.auth.domain.OwnerApplication;
 import com.nirvana.auth.repository.ProcessedEventRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OwnerReviewResultService {
     private final OperatorAccountRepository accounts;
+    private final OwnerApplicationRepository applications;
     private final ProcessedEventRepository processedEvents;
     private final ApplicationEventPublisher publisher;
 
@@ -22,6 +25,15 @@ public class OwnerReviewResultService {
     public void apply(UUID eventId, UUID operatorUuid, Decision decision, String rejectReason) {
         if (processedEvents.markProcessed(eventId.toString(), decision.eventType(), LocalDateTime.now(ZoneOffset.UTC)) == 0) {
             return;
+        }
+        var application = applications.findByOperatorUuid(operatorUuid.toString());
+        if (application.isPresent()) {
+            OwnerApplication ownerApplication = application.get();
+            if (ownerApplication.getStatus() != OwnerApplication.Status.PENDING_REVIEW
+                    && ownerApplication.getStatus() != OwnerApplication.Status.PENDING_REVIEW_SUBMISSION) {
+                return;
+            }
+            ownerApplication.decide(decision == Decision.APPROVED);
         }
         switch (decision) {
             case APPROVED -> accounts.updateStatus(operatorUuid.toString(), Status.PENDING_APPROVAL, Status.ACTIVE);
