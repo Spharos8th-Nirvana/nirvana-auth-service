@@ -77,6 +77,12 @@ public class OwnerSignupService {
         }
     }
 
+    public Progress progress(UUID applicationUuid, UUID statusToken) {
+        return applications.findByApplicationUuidAndStatusToken(applicationUuid.toString(), statusToken.toString())
+                .map(application -> new Progress(application.getStatus(), application.getReasonCode()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    }
+
     public record Command(String email, String password, String name, UUID verificationToken,
                           String registrationType, String registrationNumber, String businessName,
                           String representativeName, LocalDate openingDate, List<OwnerSignupDocument> documents) {
@@ -87,5 +93,8 @@ public class OwnerSignupService {
     }
 
     public record Result(String operatorUuid, UUID applicationUuid, UUID statusToken, Status status) {
+    }
+
+    public record Progress(Status status, String reasonCode) {
     }
 }

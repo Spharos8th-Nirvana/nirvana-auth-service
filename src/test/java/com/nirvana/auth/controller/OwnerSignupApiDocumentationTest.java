@@ -4,6 +4,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +42,21 @@ class OwnerSignupApiDocumentationTest extends ApiDocumentationTestSupport {
                 .andExpect(jsonPath("$.data.applicationUuid").value(reviewUuid.toString()))
                 .andExpect(jsonPath("$.data.status").value("PENDING_DOCUMENT"))
                 .andDo(document("auth/owner-signup/accepted"));
+    }
+
+    @Test
+    void returnsProgressForTheStatusToken() throws Exception {
+        UUID applicationUuid = UUID.randomUUID();
+        UUID statusToken = UUID.randomUUID();
+        when(ownerSignup.progress(applicationUuid, statusToken)).thenReturn(
+                new OwnerSignupService.Progress(OwnerApplication.Status.DOCUMENT_FAILED, "INVALID_DOCUMENT"));
+
+        mvc.perform(get(PATH + "/{applicationUuid}", applicationUuid)
+                        .header("X-Signup-Status-Token", statusToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.status").value("DOCUMENT_FAILED"))
+                .andExpect(jsonPath("$.data.reasonCode").value("INVALID_DOCUMENT"));
     }
 
     @Test

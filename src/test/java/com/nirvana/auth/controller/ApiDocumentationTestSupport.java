@@ -19,6 +19,7 @@ import com.nirvana.auth.service.OperatorAccountService;
 import com.nirvana.auth.service.OperatorLoginService;
 import com.nirvana.auth.service.OperatorSignupEmailVerificationService;
 import com.nirvana.auth.service.OwnerSignupService;
+import com.nirvana.auth.service.OwnerApplicationEventService;
 import com.nirvana.auth.service.OwnerSignupEvents;
 import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.PasswordChangeService;
@@ -68,6 +69,9 @@ abstract class ApiDocumentationTestSupport {
 
     @Autowired
     private WebApplicationContext context;
+
+    @MockitoBean
+    protected OwnerApplicationEventService ownerApplicationEvents;
 
     @MockitoBean
     protected OwnerSignupEvents ownerSignupEvents;

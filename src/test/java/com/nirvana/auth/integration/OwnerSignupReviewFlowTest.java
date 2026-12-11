@@ -30,6 +30,7 @@ import java.util.List;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import com.nirvana.auth.service.OwnerSignupEvents;
+import com.nirvana.auth.service.OwnerApplicationEventService;
 import com.nirvana.auth.service.OwnerReviewResultService;
 import com.nirvana.auth.service.OwnerSignupService;
 import com.nirvana.auth.service.PasswordAuthenticator;
@@ -64,7 +65,9 @@ class OwnerSignupReviewFlowTest {
     private final OperatorLoginService login = new OperatorLoginService(accounts,
             new PasswordAuthenticator(mock(LoginAttemptRedisRepository.class), passwords), sessions);
     private final OwnerReviewResultListener listener = new OwnerReviewResultListener(JsonMapper.builder().build(),
-            new OwnerReviewResultService(accounts, events, mock(ApplicationEventPublisher.class)));
+            new OwnerReviewResultService(accounts, applications, events, mock(ApplicationEventPublisher.class)));
+    private final OwnerApplicationListener applicationListener = new OwnerApplicationListener(JsonMapper.builder().build(),
+            new OwnerApplicationEventService(applications, accounts, mock(OwnerSignupEvents.class)));
     private OperatorAccount storedAccount;
     private OwnerApplication storedApplication;
 
@@ -100,6 +103,7 @@ class OwnerSignupReviewFlowTest {
         assertThat(result.accountUuid()).isEqualTo(operatorUuid);
         assertThat(result.status()).isEqualTo("ACTIVE");
         assertThat(result.tokens()).isEqualTo(tokens);
+        assertThat(storedApplication.getStatus()).isEqualTo(OwnerApplication.Status.APPROVED);
     }
 
     @Test
@@ -114,13 +118,40 @@ class OwnerSignupReviewFlowTest {
         receiveTempleResult(operatorUuid, "BusinessRejected");
 
         assertLoginFails(ErrorCode.INVALID_CREDENTIALS);
+        assertThat(storedApplication.getStatus()).isEqualTo(OwnerApplication.Status.REJECTED);
         verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void documentFailureRetainsProgressAndReleasesEmail() {
+        var result = submit();
+        when(accounts.deleteByUuidAndStatus(result.operatorUuid(), Status.PENDING_APPROVAL)).thenAnswer(call -> {
+            storedAccount = null;
+            return 1;
+        });
+        var failure = applicationEvent(result, "OperatorDocumentRegistrationFailed", "\"reasonCode\":\"INVALID_DOCUMENT\"");
+
+        applicationListener.documentResult(failure);
+        applicationListener.documentResult(failure);
+
+        assertThat(storedApplication.getStatus()).isEqualTo(OwnerApplication.Status.DOCUMENT_FAILED);
+        assertThat(storedApplication.getReasonCode()).isEqualTo("INVALID_DOCUMENT");
+        assertLoginFails(ErrorCode.INVALID_CREDENTIALS);
+        verify(accounts).deleteByUuidAndStatus(result.operatorUuid(), Status.PENDING_APPROVAL);
     }
 
     private String signUpForReview() {
         var result = submit();
         assertThat(result.status()).isEqualTo(OwnerApplication.Status.PENDING_DOCUMENT);
         assertLoginFails(ErrorCode.ACCOUNT_PENDING_APPROVAL);
+        var fileUuids = List.of(UUID.randomUUID(), UUID.randomUUID());
+        applicationListener.documentResult(applicationEvent(result, "OperatorDocumentRegistered",
+                "\"fileUuids\":[\"%s\",\"%s\"]".formatted(fileUuids.get(0), fileUuids.get(1))));
+        assertThat(storedApplication.getFileUuids()).containsExactlyElementsOf(fileUuids);
+        assertThat(storedApplication.getStatus()).isEqualTo(OwnerApplication.Status.PENDING_REVIEW_SUBMISSION);
+        applicationListener.reviewResult(applicationEvent(result, "OwnerReviewSubmitted",
+                "\"approvalUuid\":\"%s\"".formatted(UUID.randomUUID())));
+        assertThat(storedApplication.getStatus()).isEqualTo(OwnerApplication.Status.PENDING_REVIEW);
         verifyNoInteractions(sessions);
         verify(verificationStore).finish(eq(Purpose.OPERATOR_SIGNUP), eq(EMAIL), any(), eq(true));
         return result.operatorUuid();
@@ -130,6 +161,9 @@ class OwnerSignupReviewFlowTest {
         var result = signup.signup(new OwnerSignupService.Command(EMAIL, PASSWORD, "김담당", TOKEN, "UNIQUE_NUMBER",
                 "1234567890", "테스트 사찰", "대표자", LocalDate.of(2020, 1, 1),
                 List.of(document(), document())));
+        when(applications.findByApplicationUuid(result.applicationUuid().toString()))
+                .thenReturn(Optional.of(storedApplication));
+        when(applications.findByOperatorUuid(result.operatorUuid())).thenReturn(Optional.of(storedApplication));
         return result;
     }
 
@@ -137,6 +171,14 @@ class OwnerSignupReviewFlowTest {
         String uuid = UUID.randomUUID().toString();
         return new OwnerSignupDocument(uuid, "documents/" + uuid + ".pdf", "document.pdf",
                 "application/pdf", 123456L);
+    }
+
+    private ConsumerRecord<String, String> applicationEvent(OwnerSignupService.Result result, String type, String fields) {
+        String body = """
+                {"eventId":"%s","eventType":"%s","schemaVersion":1,
+                 "payload":{"applicationUuid":"%s","operatorUuid":"%s",%s}}
+                """.formatted(UUID.randomUUID(), type, result.applicationUuid(), result.operatorUuid(), fields);
+        return new ConsumerRecord<>("owner-application-results", 0, 0L, result.applicationUuid().toString(), body);
     }
 
     private void receiveTempleResult(String operatorUuid, String eventType) {

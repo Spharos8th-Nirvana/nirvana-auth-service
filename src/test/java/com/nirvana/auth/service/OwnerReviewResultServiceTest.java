@@ -22,7 +22,7 @@ class OwnerReviewResultServiceTest {
     private final OperatorAccountRepository accounts = mock(OperatorAccountRepository.class);
     private final ProcessedEventRepository events = mock(ProcessedEventRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final OwnerReviewResultService service = new OwnerReviewResultService(accounts, events, publisher);
+    private final OwnerReviewResultService service = new OwnerReviewResultService(accounts, mock(com.nirvana.auth.repository.OwnerApplicationRepository.class), events, publisher);
     private final UUID eventId = UUID.randomUUID();
     private final UUID operatorUuid = UUID.randomUUID();
 
