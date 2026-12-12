@@ -120,6 +120,12 @@ eureka:
   client:
     enabled: false   # 로컬에서는 Eureka 없이 실행 (서버는 aws 프로필에서 켠다)
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus   # Prometheus가 서비스 포트로 /actuator/prometheus를 수집한다.
+
 # API 문서(Swagger). 기본은 끄고 local 프로필에서 켠다
 springdoc:
   api-docs:
