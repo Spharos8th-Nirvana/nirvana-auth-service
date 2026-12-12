@@ -40,6 +40,7 @@ dependencies {
     implementation 'org.springframework.security:spring-security-crypto'
     implementation 'com.nimbusds:nimbus-jose-jwt:10.11'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'               // /actuator/prometheus 메트릭 형식
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     runtimeOnly 'com.mysql:mysql-connector-j'
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'  // Eureka에 서비스 등록
