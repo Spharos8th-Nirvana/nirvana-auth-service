@@ -269,6 +269,11 @@ Auth가 기동하려면 32자 이상의 시크릿이 필요합니다.
 
 로컬 Redis를 띄운 뒤 환경변수 AUTH_TEST_REDIS_PORT에 그 포트를 지정하고 Gradle uild를 실행하면 Redis 가입 인증 통합 테스트도 실행됩니다.
 
+## 메트릭 수집 (Prometheus)
+
+- `GET /actuator/prometheus`를 서비스 포트로 노출합니다(actuator는 `health`, `prometheus`만 열림). Prometheus 수집 대상은 `<서버 주소>:<서비스 포트>`, `metrics_path: /actuator/prometheus`입니다.
+- 이 경로는 내부 인증 필터를 거치지 않으므로, 서버 포트가 외부에 열려 있으면 보안 그룹으로 Prometheus 서버만 허용해야 합니다.
+
 ## 회원 최종 탈퇴
 
 최종 탈퇴 배치는 기본 비활성입니다. Booking과 Member의 내부 API 계약 및 배포를 확인한 후
